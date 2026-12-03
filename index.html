@@ -3,908 +3,460 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sổ Tay Nhật Ký Biết Ơn — Không Gian Ẩn Danh & An Toàn</title>
-  <!-- Tailwind CSS -->
+  <title>Trạm Cảm Xúc — Sổ Tay Nhật Ký Biết Ơn Trực Tuyến</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Quicksand & Nunito -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
-  <!-- Lucide Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            sans: ['"Nunito"', 'sans-serif'],
-            display: ['"Quicksand"', 'sans-serif'],
+            sans: ['"Be Vietnam Pro"', 'sans-serif'],
           },
           colors: {
-            cream: '#FDFBF7',
-            warmpaper: '#F8F4EC',
+            pagebg: '#FBF9F6',
+            cardpink: '#FDF2F4',
+            cardmint: '#EFFAF3',
+            cardyellow: '#FEF9EC',
+            cardblue: '#F0F6FF',
           }
         }
       }
-    }
+    };
   </script>
   <style>
     body {
-      background-color: #FDFBF7;
-      background-image: radial-gradient(#E8E0D5 0.75px, transparent 0.75px);
-      background-size: 20px 20px;
+      background-color: #FBF9F6;
+      color: #1E293B;
     }
-    h1, h2, h3, h4, .font-heading {
-      font-family: 'Quicksand', sans-serif;
+
+    /* Hiệu ứng chạm nhẹ cho 4 biểu tượng cảm xúc */
+    .mood-face {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
     }
+
+    .mood-face:hover {
+      transform: translateY(-2px) scale(1.06);
+    }
+
+    .mood-face.is-selected {
+      transform: scale(1.1);
+      box-shadow: 0 0 0 3px #F59E0B, 0 8px 18px -6px rgba(15, 23, 42, 0.22);
+      background-color: #FEF3C7;
+    }
+
+    /* Cuộn mượt và thanh cuộn tinh tế */
     ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
     }
     ::-webkit-scrollbar-track {
-      background: #F5EFE6;
+      background: #F3EFE8;
     }
     ::-webkit-scrollbar-thumb {
-      background: #D6CCC2;
+      background: #CBD5E1;
       border-radius: 9999px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: #B8ABA0;
+      background: #94A3B8;
     }
-    .mood-btn {
-      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    .mood-btn.selected {
-      transform: scale(1.04);
-      box-shadow: 0 6px 16px -4px rgba(245, 158, 11, 0.25);
-    }
-    @keyframes fadeSlideUp {
+
+    @keyframes popIn {
       from {
         opacity: 0;
-        transform: translateY(10px);
+        transform: translateY(6px);
       }
       to {
         opacity: 1;
         transform: translateY(0);
       }
     }
-    .animate-entry {
-      animation: fadeSlideUp 0.35s ease-out forwards;
+
+    .animate-pop {
+      animation: popIn 0.24s ease-out forwards;
     }
   </style>
 </head>
-<body class="text-slate-700 antialiased min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col antialiased selection:bg-amber-200/70">
 
-  <!-- Thông báo Toast nổi (thay thế alert) -->
-  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <!-- Thông báo nổi nhẹ nhàng (không dùng alert) -->
+  <div id="toast-box" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-  <!-- Modal Cài Đặt Thống Kê Google Sheets (Dành cho Giáo viên) -->
-  <div id="teacher-stats-modal" class="fixed inset-0 bg-slate-900/45 backdrop-blur-xs z-50 hidden items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-indigo-100 my-8 animate-entry">
-      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-            <i data-lucide="sheet" class="w-6 h-6"></i>
-          </div>
-          <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Bảng Thống Kê Tự Động Cho Giáo Viên</span>
-            <h3 class="text-lg sm:text-xl font-bold text-slate-800">Kết Nối Google Sheets (Ẩn Danh 100%)</h3>
-          </div>
-        </div>
-        <button onclick="closeTeacherStatsModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="Đóng">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
+  <!-- Khung bọc chính của Trạm Cảm Xúc -->
+  <div class="flex-1 w-full max-w-4xl mx-auto px-3.5 sm:px-6 py-5 sm:py-8">
+    <div class="bg-white rounded-3xl border border-stone-200/90 shadow-sm p-4 sm:p-8 space-y-5 sm:space-y-6">
 
-      <div class="space-y-4 my-4 text-xs sm:text-sm text-slate-600 leading-relaxed max-h-[65vh] overflow-y-auto pr-1">
-        <div class="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-900">
-          <strong>Nguyên tắc bảo mật:</strong> Mỗi lần học sinh bấm <em>“Lưu Nhật Ký Hôm Nay”</em> hoặc gửi <em>“Chia sẻ ẩn danh”</em>, hệ thống chỉ gửi <strong>mã phiên ẩn danh ngẫu nhiên</strong>, <strong>ngày viết</strong>, <strong>mức cảm xúc</strong> và <strong>tín hiệu hỗ trợ (nếu có)</strong> về bảng tính Google Sheets của bạn — <strong>không thu thập họ tên, lớp hay địa chỉ IP</strong>.
-        </div>
-
-        <div class="space-y-2">
-          <label for="webhook-url-input" class="block font-bold text-slate-800">
-            1. Dán đường link Google Apps Script Web App của bạn vào đây:
-          </label>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input type="url" id="webhook-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-800 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:bg-white" />
-            <button type="button" onclick="saveWebhookConfig()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition shrink-0">
-              Lưu & Tạo Link Lớp
-            </button>
-          </div>
-          <p id="webhook-status-text" class="text-xs font-semibold text-slate-500">
-            Trạng thái hiện tại: Chưa gắn link Google Sheets (đang lưu cục bộ trên máy học sinh).
-          </p>
-        </div>
-
-        <!-- Link sẵn sàng gửi cho học sinh đã nhúng sẵn cấu hình thống kê -->
-        <div id="configured-share-box" class="hidden p-3.5 rounded-2xl bg-indigo-50/90 border border-indigo-200 space-y-2">
-          <div class="font-bold text-indigo-950 flex items-center gap-1.5">
-            <i data-lucide="link" class="w-4 h-4 text-indigo-600"></i>
-            Link gửi cho học sinh (Đã tự động bật thống kê về Google Sheets của bạn):
-          </div>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input type="text" id="configured-student-link" readonly class="flex-1 px-3 py-2 rounded-xl border border-indigo-200 bg-white text-xs text-slate-700 font-mono" />
-            <button type="button" onclick="copyConfiguredStudentLink()" class="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition shrink-0">
-              Sao chép link gửi Zalo
-            </button>
-          </div>
-        </div>
-
-        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <strong class="text-slate-800">2. Hướng dẫn lấy link Google Sheets trong 2 phút:</strong>
-            <button type="button" onclick="copyAppsScriptCode()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-100 hover:bg-indigo-200 transition">
-              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-              Sao chép mã Script
-            </button>
-          </div>
-          <ol class="list-decimal list-inside space-y-1 text-xs text-slate-600">
-            <li>Tạo một trang tính mới tại <strong>sheets.new</strong> (đặt tên: <em>Thống Kê Nhật Ký Biết Ơn</em>).</li>
-            <li>Trên thanh menu chọn <strong>Tiện ích mở rộng (Extensions) &rarr; Apps Script</strong>.</li>
-            <li>Xóa hết mã mặc định, dán đoạn mã vừa sao chép vào và bấm biểu tượng <strong>Lưu (💾)</strong>.</li>
-            <li>Bấm nút <strong>Triển khai (Deploy) &rarr; Tùy chọn triển khai mới (New deployment)</strong> &rarr; chọn loại là <strong>Ứng dụng web (Web app)</strong>.</li>
-            <li>Ở mục <em>Ai có quyền truy cập (Who has access)</em> chọn <strong>Bất kỳ ai (Anyone)</strong> &rarr; bấm <strong>Triển khai</strong> &rarr; cấp quyền và sao chép URL <code>.../exec</code> dán vào ô phía trên!</li>
-          </ol>
-          <pre id="apps-script-template" class="p-3 rounded-xl bg-slate-900 text-emerald-300 text-[11px] overflow-x-auto leading-relaxed">function doPost(e) {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(["Thời gian gửi", "Mã ẩn danh HS", "Ngày nhật ký", "Tâm trạng", "Số ngày đã viết", "Loại gửi", "Tín hiệu hỗ trợ ẩn danh"]);
-  }
-  var data = JSON.parse(e.postData.contents);
-  sheet.appendRow([
-    new Date(),
-    data.anonId || "",
-    data.entryDate || "",
-    data.moodLabel || "",
-    data.totalDays || 1,
-    data.eventType || "Lưu nhật ký",
-    data.supportNote || ""
-  ]);
-  return ContentService.createTextOutput(JSON.stringify({ status: "ok" })).setMimeType(ContentService.MimeType.JSON);
-}</pre>
-        </div>
-      </div>
-
-      <div class="flex justify-end pt-2 border-t border-slate-100">
-        <button onclick="closeTeacherStatsModal()" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
-          Đóng
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Hộp thoại xác nhận tùy chỉnh (thay thế confirm) -->
-  <div id="confirm-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-amber-100 animate-entry">
-      <div class="flex items-center gap-3 text-rose-600 mb-3">
-        <div class="w-10 h-10 rounded-2xl bg-rose-50 flex items-center justify-center shrink-0">
-          <i data-lucide="alert-circle" class="w-5 h-5"></i>
-        </div>
-        <h3 id="confirm-title" class="text-lg font-bold text-slate-800">Xác nhận thao tác</h3>
-      </div>
-      <p id="confirm-message" class="text-sm text-slate-600 leading-relaxed mb-6">Bạn có chắc chắn muốn thực hiện thao tác này không?</p>
-      <div class="flex justify-end gap-3">
-        <button id="confirm-cancel" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Hủy bỏ</button>
-        <button id="confirm-ok" type="button" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-rose-500 hover:bg-rose-600 shadow-sm transition">Đồng ý</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Gợi Ý Viết Nhật Ký -->
-  <div id="tips-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 hidden items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-amber-100 my-8 animate-entry">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <h3 class="text-lg sm:text-xl font-bold text-slate-800 flex items-center gap-2">
-          <i data-lucide="lightbulb" class="w-5 h-5 text-amber-500"></i>
-          Gợi Ý Viết Nhật Ký Biết Ơn
-        </h3>
-        <button onclick="closeTipsModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="Đóng">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-      <div class="space-y-3.5 my-4 text-sm text-slate-600 leading-relaxed">
-        <div class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/70">
-          <strong class="text-amber-900 block mb-1">✨ Nguyên tắc “Chiều sâu hơn chiều rộng”:</strong>
-          Không cần viết thật dài hay văn hoa. Chỉ cần chọn 1–3 khoảnh khắc chân thật và kể rõ <em>điều đó xảy ra thế nào, khiến bạn cảm thấy ra sao</em>.
-        </div>
-        <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-100">
-          <strong class="text-rose-900 block mb-1">🌸 Khi một ngày trôi qua thật nặng nề:</strong>
-          Bạn vẫn có thể biết ơn những điều rất nhỏ: một ly nước mát, một giấc ngủ trưa ngắn, một bản nhạc hay, hoặc chính bản thân mình vì đã kiên cường đi qua một ngày mệt mỏi.
-        </div>
-        <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100">
-          <strong class="text-emerald-900 block mb-1">🌿 Hoàn toàn ẩn danh & không chấm điểm:</strong>
-          Đây là góc nhỏ dành riêng cho bạn. Nếu có điều gì đang quá tải, bạn có thể viết ở ô tâm sự cuối trang để nhóm hỗ trợ tâm lý lắng nghe và đồng hành kịp thời.
-        </div>
-      </div>
-      <div class="flex justify-end pt-2">
-        <button onclick="closeTipsModal()" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-amber-500 hover:bg-amber-600 transition">
-          Mình đã hiểu
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Hướng Dẫn Gửi Link & Mã QR Cho Học Sinh -->
-  <div id="share-student-modal" class="fixed inset-0 bg-slate-900/45 backdrop-blur-xs z-50 hidden items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-emerald-100 my-8 animate-entry">
-      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-            <i data-lucide="share-2" class="w-6 h-6"></i>
-          </div>
-          <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Dành cho Giáo viên / Người hướng dẫn</span>
-            <h3 class="text-lg sm:text-xl font-bold text-slate-800">Gửi Sổ Nhật Ký Cho Học Sinh</h3>
-          </div>
-        </div>
-        <button onclick="closeShareStudentModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="Đóng">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-
-      <div class="space-y-4 my-4 text-sm text-slate-600 leading-relaxed">
-        <div class="p-4 rounded-2xl bg-amber-50/90 border border-amber-200/80 space-y-2">
-          <strong class="text-amber-900 flex items-center gap-2">
-            <i data-lucide="globe" class="w-4 h-4 text-amber-600"></i>
-            Cách 1: Tạo đường link online miễn phí trong 30 giây (Khuyên dùng)
-          </strong>
-          <ol class="list-decimal list-inside space-y-1 text-xs sm:text-sm text-slate-700">
-            <li>Bấm nút <strong>“Tải tệp HTML (.html)”</strong> ngay bên dưới về máy tính hoặc điện thoại của bạn.</li>
-            <li>Mở trang <span class="font-bold text-amber-800">app.netlify.com/drop</span> (hoặc <span class="font-bold text-amber-800">tiiny.host</span>).</li>
-            <li>Kéo thả tệp <code>Nhat_Ky_Biet_On.html</code> vừa tải vào đó để nhận ngay một đường link web (và mã QR) gửi thẳng vào nhóm Zalo/Lớp học cho học sinh mở trên điện thoại.</li>
-          </ol>
-          <div class="pt-1">
-            <button type="button" onclick="downloadAppHTML()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition">
-              <i data-lucide="download" class="w-4 h-4"></i>
-              Tải tệp HTML (Nhat_Ky_Biet_On.html)
-            </button>
-          </div>
-        </div>
-
-        <div class="p-4 rounded-2xl bg-sky-50/80 border border-sky-200/80 space-y-2">
-          <strong class="text-sky-900 flex items-center gap-2">
-            <i data-lucide="message-square-heart" class="w-4 h-4 text-sky-600"></i>
-            Cách 2: Sao chép lời nhắn hướng dẫn gửi kèm link cho học sinh
-          </strong>
-          <textarea id="student-invite-text" rows="4" readonly class="w-full rounded-2xl border border-sky-200 bg-white p-3 text-xs text-slate-700 leading-relaxed focus:outline-none">🌿 GÓC NHỎ "NHẬT KÝ BIẾT ƠN MỖI NGÀY" DÀNH CHO CÁC EM 🌿
-Mỗi tối dành 3–5 phút ghi lại 3 điều biết ơn nhỏ bé hôm nay nhé.
-✅ Hoàn toàn ẨN DANH (không lưu tên hay lớp — các em cứ thoải mái chia sẻ thật lòng).
-✅ Nguyên tắc 3K: Không so sánh – Không áp lực – Không phán xét.
-👉 Bấm vào link để mở sổ tay trên điện thoại: [Dán đường link web tại đây]</textarea>
-          <button type="button" onclick="copyStudentInvite()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-sky-900 bg-white hover:bg-sky-100 border border-sky-200 transition">
-            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-            Sao chép lời nhắn gửi Zalo / Lớp học
-          </button>
-        </div>
-
-        <p class="text-xs text-slate-500">
-          💡 <strong>Lưu ý quyền riêng tư:</strong> Nhật ký của từng học sinh được lưu cục bộ ngay trên trình duyệt điện thoại của chính em đó, đảm bảo không ai đọc trộm được bài viết của nhau.
-        </p>
-      </div>
-
-      <div class="flex justify-end pt-2 border-t border-slate-100">
-        <button onclick="closeShareStudentModal()" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
-          Đóng
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Lắng Nghe & Hỗ Trợ Tâm Lý Kịp Thời -->
-  <div id="support-modal" class="fixed inset-0 bg-slate-900/45 backdrop-blur-xs z-50 hidden items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-rose-100 my-8 animate-entry">
-      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-            <i data-lucide="heart-handshake" class="w-6 h-6"></i>
-          </div>
-          <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-rose-600">Góc Lắng Nghe Ẩn Danh</span>
-            <h3 class="text-lg sm:text-xl font-bold text-slate-800">Tụi mình ở đây lắng nghe bạn...</h3>
-          </div>
-        </div>
-        <button onclick="closeSupportModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="Đóng">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-
-      <div class="space-y-4 my-4 text-sm text-slate-600 leading-relaxed">
-        <div class="p-4 rounded-2xl bg-gradient-to-br from-rose-50 via-amber-50/60 to-sky-50/70 border border-rose-200/70 text-slate-700">
-          <p class="font-semibold text-slate-800 mb-1.5">🌿 Hãy dừng lại 10 giây và hít một hơi thật sâu cùng tụi mình nhé:</p>
-          <p>
-            Cảm thấy buồn, lo âu hay quá tải trước áp lực học tập là điều hoàn toàn bình thường. Bạn không hề yếu đuối và cũng <strong>không phải một mình</strong> vượt qua tất cả.
-          </p>
-        </div>
-
-        <div class="p-4 rounded-2xl bg-sky-50/80 border border-sky-200/70 space-y-2">
-          <h4 class="font-bold text-sky-900 flex items-center gap-2 text-sm">
-            <i data-lucide="shield" class="w-4 h-4 text-sky-600"></i>
-            Kết nối hỗ trợ ẩn danh (Không cần nêu tên hay lớp)
-          </h4>
-          <p class="text-xs sm:text-sm text-sky-900/85">
-            Nếu bạn muốn thầy cô Phòng Tham vấn Tâm lý học đường hoặc nhóm nghiên cứu hiểu rõ hơn để kịp thời hỗ trợ giải pháp phù hợp, bạn có thể gửi nhanh chia sẻ ẩn danh bên dưới:
-          </p>
-          <textarea id="support-note-input" rows="3" placeholder="Bạn có thể viết thêm điều khiến bạn áp lực lúc này (hoặc giữ nguyên nội dung vừa chia sẻ)..." class="w-full rounded-2xl border border-sky-200 bg-white p-3 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400"></textarea>
-
-          <div class="flex flex-wrap items-center gap-2 pt-1">
-            <button type="button" onclick="sendAnonymousSupportSignal()" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-rose-500 hover:bg-rose-600 shadow-xs transition">
-              <i data-lucide="send" class="w-4 h-4"></i>
-              Gửi chia sẻ ẩn danh cho Nhóm Hỗ Trợ Tâm Lý
-            </button>
-            <button type="button" onclick="copyAnonymousShare()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-sky-800 bg-white hover:bg-sky-100 border border-sky-200 transition">
-              <i data-lucide="copy" class="w-4 h-4"></i>
-              Sao chép nội dung ẩn danh
-            </button>
-          </div>
-
-          <div id="support-sent-banner" class="hidden mt-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-start gap-2">
-            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
-            <span>Đã ghi nhận tín hiệu chia sẻ ẩn danh của bạn! Nhóm hỗ trợ tâm lý học đường sẽ tổng hợp để kịp thời đưa ra các biện pháp đồng hành phù hợp nhất.</span>
-          </div>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 space-y-1">
-          <strong class="text-slate-800 block">🏫 Kênh hỗ trợ trực tiếp & đường dây ấm:</strong>
-          <p>• <strong>Phòng Tham vấn Tâm lý Học đường</strong> tại trường (lắng nghe bảo mật, tôn trọng).</p>
-          <p>• <strong>Tổng đài Quốc gia Bảo vệ Trẻ em: 111</strong> (miễn phí 24/7, lắng nghe mọi tâm sự của học sinh).</p>
-        </div>
-      </div>
-
-      <div class="flex justify-end pt-2 border-t border-slate-100">
-        <button onclick="closeSupportModal()" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
-          Cảm ơn, mình thấy ổn hơn rồi
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal xem chi tiết trang nhật ký -->
-  <div id="detail-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 hidden items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-amber-100 my-8 animate-entry">
-      <div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
+      <!-- Phần đầu trang & điều hướng ẩn danh gọn nhẹ -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
         <div>
-          <span id="detail-date-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200/70 mb-2"></span>
-          <h3 class="text-xl font-bold text-slate-800 flex flex-wrap items-center gap-2">
-            Trang Nhật Ký Biết Ơn
-            <span id="detail-mood-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
-          </h3>
-        </div>
-        <button onclick="closeDetailModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="Đóng">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-
-      <div id="detail-content" class="space-y-4 my-5 max-h-[60vh] overflow-y-auto pr-1"></div>
-
-      <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
-        <button id="detail-delete-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition">
-          <i data-lucide="trash-2" class="w-4 h-4"></i> Xóa trang này
-        </button>
-        <div class="flex items-center gap-2.5">
-          <button id="detail-edit-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 transition">
-            <i data-lucide="edit-3" class="w-4 h-4"></i> Chỉnh sửa
-          </button>
-          <button onclick="closeDetailModal()" type="button" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-slate-800 hover:bg-slate-700 transition">
-            Đóng
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- HEADER & CHÂM NGÔN -->
-  <header class="w-full max-w-5xl mx-auto px-4 pt-6 sm:pt-8 pb-4">
-    <div class="bg-gradient-to-br from-amber-50 via-rose-50/65 to-emerald-50/75 rounded-3xl p-6 sm:p-8 border border-amber-200/60 shadow-xs relative overflow-hidden">
-      <div class="absolute -top-10 -right-10 w-40 h-40 bg-amber-200/20 rounded-full blur-2xl pointer-events-none"></div>
-      <div class="absolute -bottom-10 -left-10 w-40 h-40 bg-emerald-200/20 rounded-full blur-2xl pointer-events-none"></div>
-
-      <div class="relative z-10 text-center max-w-3xl mx-auto">
-        <!-- Huy hiệu Ẩn danh tuyệt đối -->
-        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 border border-emerald-200/90 text-emerald-800 text-xs sm:text-sm font-bold mb-3 shadow-2xs">
-          <i data-lucide="lock" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
-          <span>Không gian ẩn danh & an toàn • Không lưu họ tên hay lớp — Bạn cứ thoải mái chia sẻ thật lòng nhé</span>
-        </div>
-
-        <h1 class="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-800 tracking-tight leading-snug">
-          NHẬT KÝ BIẾT ƠN MỖI NGÀY
-        </h1>
-        <p class="text-sm sm:text-base font-semibold text-amber-800/90 mt-1">
-          Không gian lắng nghe cảm xúc • Tự do chia sẻ ẩn danh
-        </p>
-
-        <blockquote class="mt-3.5 inline-block bg-white/80 backdrop-blur-xs px-5 py-2.5 rounded-2xl border border-amber-100 text-slate-700 italic text-sm sm:text-base font-semibold shadow-2xs">
-          “Hãy học cách viết những nỗi đau lên cát và khắc ghi những ân huệ lên đá.”
-        </blockquote>
-
-        <!-- Thanh nhắc nhở Nguyên tắc 3K -->
-        <div class="mt-5 pt-4 border-t border-amber-200/50">
-          <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Nguyên tắc 3K</p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 max-w-2xl mx-auto">
-            <div class="flex items-center justify-center gap-2 bg-rose-50/95 border border-rose-200/80 text-rose-800 px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-bold shadow-2xs">
-              <span>1. Không so sánh</span>
-            </div>
-            <div class="flex items-center justify-center gap-2 bg-purple-50/95 border border-purple-200/80 text-purple-800 px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-bold shadow-2xs">
-              <span>2. Không áp lực</span>
-            </div>
-            <div class="flex items-center justify-center gap-2 bg-amber-50/95 border border-amber-200/80 text-amber-800 px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-bold shadow-2xs">
-              <span>3. Không phán xét</span>
-            </div>
+          <div class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-3 py-1 rounded-full mb-1.5">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span>Ẩn danh hoàn toàn • Không hỏi họ tên hay lớp</span>
           </div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">
+            Trạm Cảm Xúc — Nhật Ký Biết Ơn
+          </h1>
+        </div>
+
+        <!-- Chuyển nhanh giữa Viết nhật ký và Lịch sử theo ngày -->
+        <div class="flex items-center gap-2 self-start sm:self-center">
+          <button
+            id="btn-tab-journal"
+            type="button"
+            onclick="setActiveView('journal')"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-white transition"
+          >
+            <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+            <span>Viết nhật ký</span>
+          </button>
+          <button
+            id="btn-tab-history"
+            type="button"
+            onclick="setActiveView('history')"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-stone-100 text-slate-700 hover:bg-stone-200 transition"
+          >
+            <i data-lucide="calendar-days" class="w-4 h-4"></i>
+            <span>Đã lưu (<span id="saved-entries-count">0</span>)</span>
+          </button>
         </div>
       </div>
-    </div>
 
-    <!-- Thanh điều hướng Tabs -->
-    <nav class="mt-5 flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-2xl border border-slate-200/80 shadow-2xs">
-      <div class="flex items-center gap-1.5 w-full sm:w-auto">
-        <button id="tab-write" onclick="switchTab('write')" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-amber-500 text-white shadow-xs transition">
-          <i data-lucide="pen-line" class="w-4 h-4"></i>
-          Viết Hôm Nay
-        </button>
-        <button id="tab-history" onclick="switchTab('history')" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition">
-          <i data-lucide="book-open" class="w-4 h-4"></i>
-          Nhật Ký Đã Viết (<span id="nav-count">0</span>)
-        </button>
-        <button id="tab-stats" onclick="switchTab('stats')" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition">
-          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-          Hành Trình 84 Ngày
-        </button>
-      </div>
+      <!-- ==================== CHẾ ĐỘ 1: TRANG VIẾT NHẬT KÝ ==================== -->
+      <section id="view-journal" class="space-y-5 sm:space-y-6">
+        <form id="journal-form" class="space-y-5 sm:space-y-6" novalidate>
 
-      <!-- Hiển thị nhanh chuỗi ngày & tiến độ -->
-      <div class="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto pr-1 text-xs font-semibold text-slate-500">
-        <span class="hidden lg:inline-flex items-center gap-1.5 text-orange-600 bg-orange-50 px-3 py-1.5 rounded-xl border border-orange-100 font-bold">
-          <i data-lucide="flame" class="w-4 h-4 fill-orange-400 text-orange-500"></i>
-          Chuỗi: <strong id="header-streak">0</strong> ngày
-        </span>
-        <span class="inline-flex items-center gap-1.5 text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-100 font-bold">
-          <i data-lucide="target" class="w-4 h-4 text-emerald-600"></i>
-          Tiến độ: <strong id="header-progress">0/84</strong> ngày
-        </span>
-        <button type="button" onclick="openTeacherStatsModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition">
-          <i data-lucide="bar-chart-2" class="w-3.5 h-3.5 text-indigo-600"></i>
-          Thống kê GV
-        </button>
-        <button type="button" onclick="openShareStudentModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 transition">
-          <i data-lucide="share-2" class="w-3.5 h-3.5 text-sky-600"></i>
-          Gửi cho học sinh
-        </button>
-      </div>
-    </nav>
-  </header>
+          <!-- 1. THANH METADATA VIỀN NÉT ĐỨT: NGÀY / THỨ / TÂM TRẠNG HÔM NAY -->
+          <div class="rounded-2xl border-[1.5px] border-dashed border-stone-300 bg-stone-50/60 p-3.5 sm:p-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+              <!-- Ngày & Thứ -->
+              <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+                <div class="flex items-center gap-2">
+                  <label for="journal-date" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-700">
+                    <span class="text-base leading-none" aria-hidden="true">📅</span>
+                    <span>Ngày:</span>
+                  </label>
+                  <input
+                    id="journal-date"
+                    type="date"
+                    required
+                    class="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  />
+                </div>
 
-  <!-- NỘI DUNG CHÍNH -->
-  <main class="flex-1 w-full max-w-5xl mx-auto px-4 pb-16">
+                <div class="flex items-center gap-2">
+                  <label for="journal-weekday" class="text-xs sm:text-sm font-semibold text-slate-700">
+                    Thứ:
+                  </label>
+                  <select
+                    id="journal-weekday"
+                    class="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  >
+                    <option value="">Chọn thứ...</option>
+                    <option value="Thứ Hai">Thứ Hai</option>
+                    <option value="Thứ Ba">Thứ Ba</option>
+                    <option value="Thứ Tư">Thứ Tư</option>
+                    <option value="Thứ Năm">Thứ Năm</option>
+                    <option value="Thứ Sáu">Thứ Sáu</option>
+                    <option value="Thứ Bảy">Thứ Bảy</option>
+                    <option value="Chủ Nhật">Chủ Nhật</option>
+                  </select>
+                </div>
+              </div>
 
-    <!-- ==================== TAB 1: VIẾT HÔM NAY ==================== -->
-    <section id="view-write" class="space-y-5 animate-entry">
-      <form id="journal-form" class="space-y-5">
-        <input type="hidden" id="editing-id" value="" />
-
-        <!-- Thanh chọn Ngày viết & Tâm trạng -->
-        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-            <!-- Chọn ngày -->
-            <div class="space-y-1.5 shrink-0">
-              <label for="entry-date" class="flex items-center gap-2 text-sm font-bold text-slate-700">
-                <i data-lucide="calendar" class="w-4 h-4 text-amber-500"></i>
-                Ngày viết
-              </label>
-              <div class="flex items-center gap-2">
-                <input type="date" id="entry-date" required class="px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 text-slate-800 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:bg-white transition" />
-                <span id="entry-weekday" class="text-xs font-bold text-amber-800 bg-amber-50 px-3 py-2.5 rounded-xl border border-amber-200/60"></span>
+              <!-- Tâm trạng hôm nay: 4 biểu tượng cảm xúc có thể bấm chọn -->
+              <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                <span class="text-xs sm:text-sm font-semibold text-slate-700 mr-0.5">
+                  Tâm trạng hôm nay:
+                </span>
+                <div id="mood-group" role="radiogroup" aria-label="Tâm trạng hôm nay" class="flex items-center gap-1.5 sm:gap-2">
+                  <button
+                    type="button"
+                    data-mood="happy"
+                    title="Vui vẻ / Tích cực"
+                    aria-label="Vui vẻ / Tích cực"
+                    onclick="chooseMood('happy')"
+                    class="mood-face w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white border border-stone-200 flex items-center justify-center text-xl sm:text-2xl cursor-pointer"
+                  >
+                    😊
+                  </button>
+                  <button
+                    type="button"
+                    data-mood="neutral"
+                    title="Bình thường"
+                    aria-label="Bình thường"
+                    onclick="chooseMood('neutral')"
+                    class="mood-face w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white border border-stone-200 flex items-center justify-center text-xl sm:text-2xl cursor-pointer"
+                  >
+                    😐
+                  </button>
+                  <button
+                    type="button"
+                    data-mood="sad"
+                    title="Buồn / Hơi chùng xuống"
+                    aria-label="Buồn / Hơi chùng xuống"
+                    onclick="chooseMood('sad')"
+                    class="mood-face w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white border border-stone-200 flex items-center justify-center text-xl sm:text-2xl cursor-pointer"
+                  >
+                    😔
+                  </button>
+                  <button
+                    type="button"
+                    data-mood="stressed"
+                    title="Căng thẳng / Mệt mỏi"
+                    aria-label="Căng thẳng / Mệt mỏi"
+                    onclick="chooseMood('stressed')"
+                    class="mood-face w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white border border-stone-200 flex items-center justify-center text-xl sm:text-2xl cursor-pointer"
+                  >
+                    😣
+                  </button>
+                </div>
+                <input id="journal-mood" type="hidden" value="" />
               </div>
             </div>
 
-            <!-- Chọn tâm trạng -->
-            <div class="space-y-1.5 flex-1">
-              <span class="flex items-center gap-2 text-sm font-bold text-slate-700">
-                <i data-lucide="smile-plus" class="w-4 h-4 text-rose-500"></i>
-                Tâm trạng hôm nay của bạn thế nào?
-              </span>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="mood-selector">
-                <button type="button" data-mood="happy" onclick="selectMood('happy')" class="mood-btn selected flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border-2 border-amber-400 bg-amber-50 text-amber-900 font-bold text-xs">
-                  <span class="text-lg">😊</span>
-                  <span>Rất vui</span>
-                </button>
-                <button type="button" data-mood="normal" onclick="selectMood('normal')" class="mood-btn flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-emerald-50/60 text-slate-600 font-semibold text-xs">
-                  <span class="text-lg">🙂</span>
-                  <span>Bình thường</span>
-                </button>
-                <button type="button" data-mood="stressed" onclick="selectMood('stressed')" class="mood-btn flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-orange-50/60 text-slate-600 font-semibold text-xs">
-                  <span class="text-lg">😟</span>
-                  <span>Hơi buồn / Căng thẳng</span>
-                </button>
-                <button type="button" data-mood="tired" onclick="selectMood('tired')" class="mood-btn flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-rose-50/60 text-slate-600 font-semibold text-xs">
-                  <span class="text-lg">😫</span>
-                  <span>Rất áp lực / Mệt mỏi</span>
-                </button>
+            <!-- Banner thông báo khi mở lại một ngày đã lưu -->
+            <div id="loaded-entry-notice" class="hidden mt-3 pt-3 border-t border-dashed border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <span>Đang hiển thị nội dung nhật ký của ngày bạn đã chọn — bạn có thể viết tiếp hoặc chỉnh sửa.</span>
+              <button type="button" onclick="startFreshToday()" class="font-semibold text-amber-700 hover:underline">
+                Tạo trang mới hôm nay
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. BANNER CÂU CHÂM NGÔN TRUNG TÂM -->
+          <div class="relative px-4 sm:px-8 py-2 text-center">
+            <span class="hidden sm:inline-block text-2xl font-serif text-stone-300 select-none align-top mr-2">“</span>
+            <p class="inline italic text-sm sm:text-base md:text-[17px] font-medium text-slate-600 leading-relaxed">
+              Hãy học cách viết những nỗi đau lên cát và khắc ghi những ân huệ lên đá.
+            </p>
+            <span class="hidden sm:inline-block text-2xl font-serif text-stone-300 select-none align-bottom ml-2">”</span>
+          </div>
+
+          <!-- 3. LƯỚI 2 CỘT GỒM 4 THẺ MÀU PASTEL -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+
+            <!-- Thẻ 1: Hồng pastel -->
+            <div class="rounded-2xl bg-cardpink border border-rose-200/70 p-4 sm:p-5 flex flex-col justify-between gap-3">
+              <div>
+                <div class="text-sm sm:text-base font-bold text-rose-500 mb-1">1.</div>
+                <label for="prompt-1" class="block text-sm sm:text-[15px] font-semibold text-slate-800 leading-snug">
+                  Ba điều tuyệt vời và biết ơn hôm nay
+                </label>
+                <p class="text-xs text-slate-500 mt-1">
+                  Ba điều tuyệt vời (dù là nhỏ nhất) đã xảy ra với mình hôm nay
+                </p>
               </div>
-              <input type="hidden" id="entry-mood" value="happy" />
+              <textarea
+                id="prompt-1"
+                rows="4"
+                placeholder="Viết về ba điều tuyệt vời..."
+                class="w-full rounded-xl border border-rose-200/90 bg-white/95 p-3 text-sm text-slate-800 placeholder:text-slate-400 leading-relaxed focus:outline-none focus:ring-2 focus:ring-rose-300 resize-y"
+              ></textarea>
+            </div>
+
+            <!-- Thẻ 2: Xanh bạc hà pastel -->
+            <div class="rounded-2xl bg-cardmint border border-emerald-200/75 p-4 sm:p-5 flex flex-col justify-between gap-3">
+              <div>
+                <div class="text-sm sm:text-base font-bold text-emerald-600 mb-1">2.</div>
+                <label for="prompt-2" class="block text-sm sm:text-[15px] font-semibold text-slate-800 leading-snug">
+                  Người mà mình muốn cảm ơn hôm nay
+                </label>
+                <p class="text-xs text-slate-500 mt-1">
+                  Một người mà mình muốn cảm ơn hôm nay (Tại sao?)
+                </p>
+              </div>
+              <textarea
+                id="prompt-2"
+                rows="4"
+                placeholder="Người bạn muốn cảm ơn và lý do..."
+                class="w-full rounded-xl border border-emerald-200/90 bg-white/95 p-3 text-sm text-slate-800 placeholder:text-slate-400 leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-300 resize-y"
+              ></textarea>
+            </div>
+
+            <!-- Thẻ 3: Kem vàng pastel -->
+            <div class="rounded-2xl bg-cardyellow border border-amber-200/80 p-4 sm:p-5 flex flex-col justify-between gap-3">
+              <div>
+                <div class="text-sm sm:text-base font-bold text-amber-600 mb-1">3.</div>
+                <label for="prompt-3" class="block text-sm sm:text-[15px] font-semibold text-slate-800 leading-snug">
+                  Một việc tốt mình đã làm hoặc một điều khiến mình tự hào
+                </label>
+                <p class="text-xs text-slate-500 mt-1">
+                  Một điều mình tự hào về bản thân ngày hôm nay
+                </p>
+              </div>
+              <textarea
+                id="prompt-3"
+                rows="4"
+                placeholder="Điều bạn tự hào..."
+                class="w-full rounded-xl border border-amber-200/90 bg-white/95 p-3 text-sm text-slate-800 placeholder:text-slate-400 leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-300 resize-y"
+              ></textarea>
+            </div>
+
+            <!-- Thẻ 4: Xanh dương nhạt pastel -->
+            <div class="rounded-2xl bg-cardblue border border-sky-200/80 p-4 sm:p-5 flex flex-col justify-between gap-3">
+              <div>
+                <div class="text-sm sm:text-base font-bold text-sky-600 mb-1">4.</div>
+                <label for="prompt-4" class="block text-sm sm:text-[15px] font-semibold text-slate-800 leading-snug">
+                  Lời nhắn gửi yêu thương cho ngày mai
+                </label>
+                <p class="text-xs text-slate-500 mt-1">
+                  Lời nhắn gửi cho ngày mai (Viết một câu tích cực để cổ vũ chính mình)
+                </p>
+              </div>
+              <textarea
+                id="prompt-4"
+                rows="4"
+                placeholder="Lời nhắn cho ngày mai..."
+                class="w-full rounded-xl border border-sky-200/90 bg-white/95 p-3 text-sm text-slate-800 placeholder:text-slate-400 leading-relaxed focus:outline-none focus:ring-2 focus:ring-sky-300 resize-y"
+              ></textarea>
+            </div>
+
+          </div>
+
+          <!-- Ô hỗ trợ ẩn danh nhẹ nhàng: hiện rõ khi chọn tâm trạng buồn/căng thẳng hoặc bấm mở -->
+          <div id="gentle-support-panel" class="hidden rounded-2xl border border-rose-200 bg-rose-50/70 p-4 sm:p-5 space-y-3 animate-pop">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <span class="text-lg leading-none mt-0.5" aria-hidden="true">🫶</span>
+                <div>
+                  <h2 class="text-sm font-bold text-slate-800">
+                    Có vẻ hôm nay bạn đang hơi chùng xuống hoặc áp lực một chút...
+                  </h2>
+                  <p class="text-xs sm:text-sm text-slate-600 mt-0.5 leading-relaxed">
+                    Bạn không cần ghi tên hay lớp. Nếu muốn chia sẻ thêm để nhóm hỗ trợ tâm lý lắng nghe và đồng hành kịp thời, bạn có thể viết ở đây hoặc bấm nút hỗ trợ bên dưới.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onclick="hideSupportPanel()"
+                title="Thu gọn"
+                class="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition"
+              >
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <textarea
+              id="support-message"
+              rows="2"
+              placeholder="Chia sẻ ẩn danh điều làm bạn bận tâm (không bắt buộc)..."
+              class="w-full rounded-xl border border-rose-200 bg-white p-3 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-300"
+            ></textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onclick="sendAnonymousSupport()"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-500 hover:bg-rose-600 text-white transition"
+              >
+                <i data-lucide="heart-handshake" class="w-4 h-4"></i>
+                <span>Gửi chia sẻ ẩn danh cần hỗ trợ</span>
+              </button>
+              <span id="support-sent-status" class="hidden text-xs font-semibold text-emerald-700">
+                ✓ Đã ghi nhận chia sẻ ẩn danh của bạn.
+              </span>
             </div>
           </div>
 
-          <!-- Thông báo chế độ chỉnh sửa nếu đang sửa bài cũ -->
-          <div id="edit-banner" class="hidden mt-4 pt-3 border-t border-amber-100 flex items-center justify-between gap-3 text-xs sm:text-sm text-amber-800 bg-amber-50/80 px-4 py-2.5 rounded-2xl">
-            <span class="flex items-center gap-2 font-semibold">
-              <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0"></i>
-              Bạn đang chỉnh sửa lại trang nhật ký đã lưu của ngày này.
-            </span>
-            <button type="button" onclick="resetFormToToday()" class="font-bold underline hover:text-amber-950 shrink-0">Quay về hôm nay</button>
-          </div>
-        </div>
+          <!-- 4. NÚT CHÍNH & LIÊN KẾT HỖ TRỢ ẨN DANH -->
+          <div class="pt-1 flex flex-col items-center gap-3">
+            <button
+              type="submit"
+              class="w-full sm:w-auto min-w-[240px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl text-sm sm:text-base font-bold text-slate-800 bg-amber-300 hover:bg-amber-400 active:scale-[0.99] border border-amber-400/70 shadow-xs transition cursor-pointer"
+            >
+              <span aria-hidden="true">💾</span>
+              <span>Lưu Nhật Ký Hôm Nay</span>
+            </button>
 
-        <!-- TIÊU ĐỀ MỖI NGÀY – 4 CÂU HỎI & HƯỚNG DẪN -->
-        <div class="bg-white/80 rounded-2xl px-5 py-3.5 border border-amber-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-              Mỗi ngày – 4 câu hỏi
-            </h2>
-            <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-              Nguyên tắc <strong>“Chiều sâu hơn chiều rộng”</strong>: chỉ cần viết chân thật cảm xúc của bạn, không cần văn hoa hay cầu kỳ.
-            </p>
+            <button
+              type="button"
+              onclick="showSupportPanel(true)"
+              class="text-xs text-slate-500 hover:text-rose-600 underline underline-offset-4 transition cursor-pointer"
+            >
+              Bạn đang cảm thấy căng thẳng hoặc cần người lắng nghe ẩn danh? Nhấn vào đây
+            </button>
           </div>
-          <button type="button" onclick="openTipsModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-amber-800 bg-amber-100/80 hover:bg-amber-200/80 border border-amber-200 self-start sm:self-center shrink-0 transition">
-            <i data-lucide="lightbulb" class="w-4 h-4 text-amber-600"></i>
-            Xem gợi ý viết
+
+        </form>
+      </section>
+
+      <!-- ==================== CHẾ ĐỘ 2: LỊCH SỬ THEO NGÀY ==================== -->
+      <section id="view-history" class="hidden space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-stone-100">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Các trang nhật ký đã lưu</h2>
+            <p class="text-xs text-slate-500">Chọn một ngày để mở lại và viết tiếp hoặc xem lại nội dung ẩn danh của bạn.</p>
+          </div>
+          <button
+            type="button"
+            onclick="setActiveView('journal')"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-100 text-amber-900 hover:bg-amber-200 transition self-start sm:self-auto"
+          >
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            <span>Quay lại trang viết</span>
           </button>
         </div>
 
-        <!-- QUY TRÌNH 4 BƯỚC CHUYÊN SÂU -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <!-- 01: THẺ HỒNG PASTEL - BƯỚC 1: LẮNG NGHE -->
-          <div class="md:col-span-2 bg-rose-50/85 rounded-3xl p-5 sm:p-6 border border-rose-200/80 shadow-2xs transition focus-within:ring-2 focus-within:ring-rose-300">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <label for="step1" class="flex items-center gap-2.5 text-base sm:text-lg font-bold text-rose-900">
-                <span class="px-2.5 py-1 rounded-xl bg-rose-200/90 text-rose-900 text-xs sm:text-sm font-extrabold">01</span>
-                Ba điều tuyệt vời và biết ơn hôm nay
-              </label>
-              <span class="inline-flex items-center gap-1 text-xs font-bold text-rose-700 bg-white/90 px-3 py-1 rounded-full border border-rose-200/70">
-                Bước 1: Lắng nghe
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-rose-800/85 mb-3 leading-relaxed">
-              Lắng nghe những khoảnh khắc dịu dàng vừa ghé qua hôm nay (dù rất nhỏ như lời hỏi thăm, bữa ăn ngon hay một bài tập vừa hiểu).
-            </p>
-            <textarea id="step1" rows="3" required placeholder="1. Điều thứ nhất: Hôm nay mình biết ơn vì...&#10;2. Điều thứ hai: ...&#10;3. Điều thứ ba: ..." class="w-full rounded-2xl border border-rose-200 bg-white/95 p-4 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-rose-400 leading-relaxed"></textarea>
-          </div>
+        <div id="history-entries-container" class="space-y-3"></div>
+      </section>
 
-          <!-- 02: THẺ XANH MINT PASTEL - BƯỚC 2: KHÁM PHÁ -->
-          <div class="bg-emerald-50/85 rounded-3xl p-5 sm:p-6 border border-emerald-200/80 shadow-2xs transition focus-within:ring-2 focus-within:ring-emerald-300 flex flex-col">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <label for="step2" class="flex items-center gap-2 text-base sm:text-lg font-bold text-emerald-900">
-                <span class="px-2.5 py-1 rounded-xl bg-emerald-200/90 text-emerald-900 text-xs sm:text-sm font-extrabold">02</span>
-                Người mà mình muốn cảm ơn hôm nay
-              </label>
-              <span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-white/90 px-2.5 py-1 rounded-full border border-emerald-200/70">
-                Bước 2: Khám phá
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-emerald-800/85 mb-3 leading-relaxed">
-              Khám phá sự đồng hành quanh mình: ai đã giúp đỡ, động viên hay mang lại nụ cười cho bạn hôm nay?
-            </p>
-            <textarea id="step2" rows="4" required placeholder="Ví dụ: Mình muốn cảm ơn bạn cùng bàn đã kiên nhẫn giảng lại bài cho mình, nhờ vậy mình thấy bớt lo lắng hơn..." class="w-full flex-1 rounded-2xl border border-emerald-200 bg-white/95 p-4 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-400 leading-relaxed"></textarea>
-          </div>
-
-          <!-- 03: THẺ VÀNG KEM PASTEL - BƯỚC 3: NÂNG NIU -->
-          <div class="bg-amber-50/90 rounded-3xl p-5 sm:p-6 border border-amber-200/80 shadow-2xs transition focus-within:ring-2 focus-within:ring-amber-300 flex flex-col">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <label for="step3" class="flex items-center gap-2 text-base sm:text-lg font-bold text-amber-900">
-                <span class="px-2.5 py-1 rounded-xl bg-amber-200/90 text-amber-900 text-xs sm:text-sm font-extrabold">03</span>
-                Một việc tốt mình đã làm hoặc một điều khiến mình tự hào
-              </label>
-              <span class="inline-flex items-center gap-1 text-xs font-bold text-amber-800 bg-white/90 px-2.5 py-1 rounded-full border border-amber-200/70">
-                Bước 3: Nâng niu
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-amber-800/85 mb-3 leading-relaxed">
-              Nâng niu nỗ lực của chính mình hôm nay: một hành động tử tế hoặc một cố gắng nhỏ bạn đã vượt qua.
-            </p>
-            <textarea id="step3" rows="4" required placeholder="Ví dụ: Mình tự hào vì hôm nay dù hơi mệt nhưng vẫn hoàn thành bài tập đúng hạn và giữ được bình tĩnh..." class="w-full flex-1 rounded-2xl border border-amber-200 bg-white/95 p-4 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-amber-400 leading-relaxed"></textarea>
-          </div>
-
-          <!-- 04: THẺ XANH DƯƠNG PASTEL - BƯỚC 4: CHUYỂN MÌNH -->
-          <div class="md:col-span-2 bg-sky-50/85 rounded-3xl p-5 sm:p-6 border border-sky-200/80 shadow-2xs transition focus-within:ring-2 focus-within:ring-sky-300">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <label for="step4" class="flex items-center gap-2.5 text-base sm:text-lg font-bold text-sky-900">
-                <span class="px-2.5 py-1 rounded-xl bg-sky-200/90 text-sky-900 text-xs sm:text-sm font-extrabold">04</span>
-                Lời nhắn gửi yêu thương cho ngày mai
-              </label>
-              <span class="inline-flex items-center gap-1 text-xs font-bold text-sky-700 bg-white/90 px-3 py-1 rounded-full border border-sky-200/70">
-                Bước 4: Chuyển mình
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-sky-800/85 mb-3 leading-relaxed">
-              Gửi một lời nhắn dịu dàng, tích cực để tiếp thêm năng lượng cho chính mình vào ngày mai.
-            </p>
-            <textarea id="step4" rows="2" required placeholder="Ví dụ: Ngày mai mình cứ bước từng bước chậm mà chắc, mọi chuyện rồi sẽ ổn thôi!" class="w-full rounded-2xl border border-sky-200 bg-white/95 p-4 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-sky-400 leading-relaxed"></textarea>
-          </div>
-        </div>
-
-        <!-- Ô TÙY CHỌN NHẸ NHÀNG: CHIA SẺ KHI NẶNG LÒNG (KHÔNG BẮT BUỘC - HOÀN TOÀN ẨN DANH) -->
-        <div class="bg-purple-50/75 rounded-3xl p-5 sm:p-6 border border-purple-200/80 shadow-2xs transition focus-within:ring-2 focus-within:ring-purple-300">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <label for="extra-share" class="flex items-center gap-2 text-sm sm:text-base font-bold text-purple-950">
-              <i data-lucide="heart-handshake" class="w-5 h-5 text-purple-600 shrink-0"></i>
-              <span>Có điều gì đang làm bạn nặng lòng hay cần thầy cô/nhóm hỗ trợ lắng nghe thêm không?</span>
-            </label>
-            <span class="text-xs font-bold text-purple-700 bg-white/90 px-3 py-1 rounded-full border border-purple-200/70">
-              Không bắt buộc • Hoàn toàn ẩn danh
-            </span>
-          </div>
-          <p class="text-xs sm:text-sm text-purple-900/80 mb-3 leading-relaxed">
-            Bạn không cần ghi tên hay lớp. Nếu đang gặp áp lực thi cử, mệt mỏi hay khó khăn tâm lý, hãy giãi bày ở đây để nhóm nghiên cứu và Phòng Tham vấn Tâm lý kịp thời có biện pháp đồng hành nhé.
-          </p>
-          <textarea id="extra-share" rows="2" placeholder="Nếu hôm nay mọi thứ nhẹ nhàng, bạn có thể bỏ trống ô này..." class="w-full rounded-2xl border border-purple-200 bg-white/95 p-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-purple-400 leading-relaxed"></textarea>
-        </div>
-
-        <!-- Thanh nút hành động -->
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-          <p class="text-xs text-slate-500 flex items-center gap-2">
-            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500 shrink-0"></i>
-            Hoàn toàn ẩn danh (không thu thập tên hay lớp), lưu an toàn trên trình duyệt của bạn.
-          </p>
-          <div class="flex items-center gap-3 w-full sm:w-auto">
-            <button type="button" onclick="clearCurrentInputs()" class="flex-1 sm:flex-initial px-4 py-3 rounded-2xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
-              Làm mới
-            </button>
-            <button type="submit" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-7 py-3 rounded-2xl text-sm sm:text-base font-bold text-white bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 shadow-md shadow-amber-500/20 transition transform active:scale-98">
-              <i data-lucide="save" class="w-5 h-5"></i>
-              <span id="save-btn-text">Lưu Nhật Ký Hôm Nay</span>
-            </button>
-          </div>
-        </div>
-      </form>
-    </section>
-
-    <!-- ==================== TAB 2: NHẬT KÝ ĐÃ VIẾT ==================== -->
-    <section id="view-history" class="hidden space-y-5 animate-entry">
-      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 class="text-lg sm:text-xl font-bold text-slate-800">Nhật Ký Đã Viết</h2>
-            <p class="text-xs sm:text-sm text-slate-500">Không gian lưu trữ riêng tư & ẩn danh — nơi lưu giữ hành trình biết ơn của bạn.</p>
-          </div>
-          <div id="sample-banner" class="hidden">
-            <button type="button" onclick="clearSampleEntries()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-              Xóa dữ liệu mẫu
-            </button>
-          </div>
-        </div>
-
-        <!-- Bộ lọc & Tìm kiếm -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-100">
-          <div class="sm:col-span-2 relative">
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-            <input type="text" id="search-input" oninput="renderHistory()" placeholder="Tìm kiếm theo từ khóa, người cảm ơn, việc tốt..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:bg-white transition" />
-          </div>
-          <div>
-            <select id="filter-mood" onchange="renderHistory()" class="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:bg-white transition">
-              <option value="all">Tất cả tâm trạng</option>
-              <option value="happy">😊 Rất vui</option>
-              <option value="normal">🙂 Bình thường</option>
-              <option value="stressed">😟 Hơi buồn / Căng thẳng</option>
-              <option value="tired">😫 Rất áp lực / Mệt mỏi</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Danh sách thẻ nhật ký -->
-      <div id="history-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-    </section>
-
-    <!-- ==================== TAB 3: HÀNH TRÌNH 84 NGÀY ==================== -->
-    <section id="view-stats" class="hidden space-y-5 animate-entry">
-      <!-- 3 Thẻ chỉ số tổng quan -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white rounded-3xl p-5 border border-amber-200/70 shadow-2xs">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Tổng số ngày viết</span>
-            <div class="w-9 h-9 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <i data-lucide="book-heart" class="w-5 h-5"></i>
-            </div>
-          </div>
-          <div class="text-3xl font-extrabold text-slate-800"><span id="stat-total">0</span> <span class="text-sm font-semibold text-slate-400">ngày</span></div>
-          <p class="text-xs text-slate-500 mt-1">Mỗi trang là một hạt giống bình an</p>
-        </div>
-
-        <div class="bg-white rounded-3xl p-5 border border-orange-200/70 shadow-2xs">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Chuỗi ngày liên tiếp (Streak)</span>
-            <div class="w-9 h-9 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center">
-              <i data-lucide="flame" class="w-5 h-5"></i>
-            </div>
-          </div>
-          <div class="text-3xl font-extrabold text-orange-600"><span id="stat-streak">0</span> <span class="text-sm font-semibold text-slate-400">ngày</span></div>
-          <p class="text-xs text-slate-500 mt-1">Kỷ lục dài nhất: <strong id="stat-best-streak" class="text-slate-700">0</strong> ngày</p>
-        </div>
-
-        <div class="bg-white rounded-3xl p-5 border border-emerald-200/70 shadow-2xs">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Cửa sổ dẻo thần kinh (84 ngày)</span>
-            <div class="w-9 h-9 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <i data-lucide="award" class="w-5 h-5"></i>
-            </div>
-          </div>
-          <div class="text-3xl font-extrabold text-emerald-600"><span id="stat-percent">0</span>%</div>
-          <div class="w-full bg-slate-100 h-2.5 rounded-full mt-2 overflow-hidden">
-            <div id="stat-progress-bar" class="bg-gradient-to-r from-emerald-400 to-teal-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Cột mốc Cửa sổ dẻo thần kinh 12 tuần (84 ngày) -->
-      <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <h3 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
-              <i data-lucide="brain" class="w-5 h-5 text-purple-500"></i>
-              Lộ Trình “Cửa Sổ Dẻo Thần Kinh” (12 Tuần × 7 Ngày = 84 Ô)
-            </h3>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Thực hành đều đặn giúp tái cấu trúc lối mòn tư duy tích cực và làm dịu phản ứng lo âu.</p>
-          </div>
-          <span id="milestone-badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200 self-start">
-            Giai đoạn khởi động
-          </span>
-        </div>
-
-        <!-- Lưới 84 ngày (12 hàng x 7 cột) -->
-        <div class="overflow-x-auto pb-1">
-          <div id="grid-84-days" class="grid grid-cols-7 gap-2 min-w-[300px] max-w-xl mx-auto my-4"></div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-100 text-xs">
-          <div class="p-3 rounded-2xl bg-amber-50/70 border border-amber-100">
-            <strong class="text-amber-900 block mb-0.5">Mốc 1: Ngày 1 – 21</strong>
-            <span class="text-slate-600">Hình thành thói quen nhận diện điều tích cực mỗi ngày.</span>
-          </div>
-          <div class="p-3 rounded-2xl bg-sky-50/70 border border-sky-100">
-            <strong class="text-sky-900 block mb-0.5">Mốc 2: Ngày 22 – 56</strong>
-            <span class="text-slate-600">Mở rộng nhận thức, tăng khả năng đánh giá lại áp lực.</span>
-          </div>
-          <div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-100">
-            <strong class="text-emerald-900 block mb-0.5">Mốc 3: Ngày 57 – 84</strong>
-            <span class="text-slate-600">Ổn định kết nối thần kinh mới, củng cố sức bật tinh thần.</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Biểu đồ tỷ lệ 4 mức tâm trạng -->
-      <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
-        <h3 class="text-base sm:text-lg font-bold text-slate-800 mb-1 flex items-center gap-2">
-          <i data-lucide="heart-pulse" class="w-5 h-5 text-rose-500"></i>
-          Biểu Đồ Tỷ Lệ Tâm Trạng
-        </h3>
-        <p class="text-xs sm:text-sm text-slate-500 mb-5">Phân bố 4 mức cảm xúc của bạn trong suốt hành trình ghi nhật ký.</p>
-
-        <div id="mood-chart-container" class="space-y-4"></div>
-      </div>
-
-      <!-- Tải xuống Sổ Nhật Ký & Dữ Liệu Ẩn Danh -->
-      <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h3 class="text-base font-bold text-slate-800">Lưu Giữ & Chia Sẻ Dữ Liệu Ẩn Danh</h3>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Tệp xuất ra hoàn toàn không chứa họ tên hay lớp, bảo vệ sự riêng tư của bạn.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <button type="button" onclick="exportTXT()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition">
-            <i data-lucide="file-text" class="w-4 h-4"></i>
-            Tải Sổ Nhật Ký Ẩn Danh (.TXT)
-          </button>
-          <button type="button" onclick="exportJSON()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 transition">
-            <i data-lucide="download" class="w-4 h-4"></i>
-            Xuất Dữ Liệu Ẩn Danh (.JSON)
-          </button>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Nút nổi luôn sẵn sàng ở góc dưới: Cần người lắng nghe ngay? -->
-  <button type="button" onclick="openSupportModal()" class="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs sm:text-sm font-bold shadow-lg shadow-rose-500/30 transition transform hover:scale-103">
-    <i data-lucide="heart-handshake" class="w-4 h-4 shrink-0"></i>
-    <span>Cần người lắng nghe ngay? (Góc hỗ trợ ẩn danh)</span>
-  </button>
-
-  <!-- FOOTER -->
-  <footer class="w-full max-w-5xl mx-auto px-4 py-6 pb-20 sm:pb-8 text-center text-xs text-slate-400 border-t border-slate-200/60 space-y-2">
-    <p>Sổ Tay Nhật Ký Biết Ơn • Không gian ẩn danh hoàn toàn — Không thu thập họ tên hay lớp</p>
-    <div>
-      <button type="button" onclick="openSupportModal()" class="text-rose-600 hover:text-rose-700 font-bold underline">
-        Cần người lắng nghe ngay? (Góc hỗ trợ ẩn danh)
-      </button>
     </div>
-  </footer>
+  </div>
 
   <script>
-    // ==================== KHỞI TẠO DỮ LIỆU & CẤU HÌNH ẨN DANH ====================
-    const STORAGE_KEY = 'nhat_ky_biet_on_anon_entries_v1';
-    const SESSION_KEY = 'nhat_ky_biet_on_anon_session_v1';
-    const SUPPORT_LOG_KEY = 'nhat_ky_biet_on_anon_support_v1';
-    const WEBHOOK_KEY = 'nhat_ky_biet_on_webhook_url_v1';
-    const GOAL_DAYS = 84; // 12 tuần = 84 ngày
+    // Đường link Google Apps Script nhận thống kê ẩn danh của Trạm Cảm Xúc
+    const GOOGLE_SHEETS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbwJNi-8FXF_ZMPF-qfBiiWw6bGYWpZP1Xp54L8vQb1S5F1jody2XMiSFN80a11rlv-U/exec';
 
-    // Có thể dán cố định link Google Apps Script Web App tại đây nếu muốn nhúng cứng vào tệp HTML:
-    const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbx7-VIZctSK6SuMHlkAq4HPBZgX4tMYu7xTsz-2JmkBbqqK2H9G3uRQ2gnkzs2ZML_E/exec';
+    // Khóa lưu trữ cục bộ (ẩn danh, không lưu tên hoặc lớp)
+    const STORAGE_ENTRIES_KEY = 'daily_joy_journal_entries_v2';
+    const STORAGE_SUPPORT_KEY = 'daily_joy_journal_anonymous_support_v2';
+    const STORAGE_ANON_ID_KEY = 'tram_cam_xuc_anon_id_v1';
 
-    const MOOD_META = {
-      happy: {
-        label: 'Rất vui',
-        emoji: '😊',
-        badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200',
-        barColor: 'bg-amber-400',
-        btnSelected: 'border-2 border-amber-400 bg-amber-50 text-amber-900 font-bold'
-      },
-      normal: {
-        label: 'Bình thường',
-        emoji: '🙂',
-        badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
-        barColor: 'bg-emerald-400',
-        btnSelected: 'border-2 border-emerald-400 bg-emerald-50 text-emerald-900 font-bold'
-      },
-      stressed: {
-        label: 'Hơi buồn / Căng thẳng',
-        emoji: '😟',
-        badgeClass: 'bg-orange-100 text-orange-800 border border-orange-200',
-        barColor: 'bg-orange-400',
-        btnSelected: 'border-2 border-orange-400 bg-orange-50 text-orange-900 font-bold'
-      },
-      tired: {
-        label: 'Rất áp lực / Mệt mỏi',
-        emoji: '😫',
-        badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200',
-        barColor: 'bg-rose-400',
-        btnSelected: 'border-2 border-rose-400 bg-rose-50 text-rose-900 font-bold'
-      }
+    const MOOD_DISPLAY = {
+      happy: { emoji: '😊', label: 'Vui vẻ', pillClass: 'bg-amber-100 text-amber-800' },
+      neutral: { emoji: '😐', label: 'Bình thường', pillClass: 'bg-stone-100 text-slate-700' },
+      sad: { emoji: '😔', label: 'Buồn', pillClass: 'bg-sky-100 text-sky-800' },
+      stressed: { emoji: '😣', label: 'Căng thẳng', pillClass: 'bg-rose-100 text-rose-800' }
     };
 
-    // Từ khóa tín hiệu lo âu / quá tải cần lắng nghe kịp thời
-    const DISTRESS_KEYWORDS = [
-      'áp lực', 'quá tải', 'bế tắc', 'mệt mỏi', 'kiệt sức', 'buồn bã',
-      'lo âu', 'căng thẳng', 'chán nản', 'khóc', 'cô đơn', 'tuyệt vọng',
-      'mất ngủ', 'sợ hãi', 'không chịu nổi', 'muốn bỏ cuộc', 'stress'
+    const WEEKDAY_NAMES = [
+      'Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'
     ];
 
-    let entries = [];
-    let latestSupportDraft = '';
+    let journalEntries = [];
 
-    // Đọc URL Google Sheets từ tham số URL (?stats=...) hoặc bộ nhớ cục bộ
-    function getActiveWebhookUrl() {
+    // Tạo mã phiên ẩn danh ngẫu nhiên (không định danh cá nhân)
+    function getAnonymousSessionId() {
       try {
-        const params = new URLSearchParams(window.location.search);
-        const paramUrl = params.get('stats');
-        if (paramUrl && paramUrl.startsWith('https://script.google.com/')) {
-          localStorage.setItem(WEBHOOK_KEY, paramUrl);
-          return paramUrl;
+        let id = localStorage.getItem(STORAGE_ANON_ID_KEY);
+        if (!id) {
+          id = 'HS_' + Math.random().toString(36).slice(2, 8).toUpperCase();
+          localStorage.setItem(STORAGE_ANON_ID_KEY, id);
         }
-        const savedUrl = localStorage.getItem(WEBHOOK_KEY);
-        if (savedUrl) return savedUrl;
+        return id;
       } catch (e) {
-        // Bỏ qua lỗi đọc URL
+        return 'HS_ANON';
       }
-      return DEFAULT_WEBHOOK_URL;
     }
 
-    // Gửi dữ liệu thống kê ẩn danh (không tên, không lớp) về Google Sheets của giáo viên
-    function syncAnonymousStats(payload) {
-      const webhookUrl = getActiveWebhookUrl();
-      if (!webhookUrl) return;
-
+    // Gửi thống kê ẩn danh về bảng tính Google Sheets của giáo viên
+    function sendStatsToGoogleSheets(payload) {
+      if (!GOOGLE_SHEETS_WEBHOOK_URL) return;
       const bodyData = JSON.stringify({
-        anonId: ensureAnonymousSession(),
-        entryDate: payload.entryDate || getTodayString(),
-        moodLabel: payload.moodLabel || '',
-        totalDays: new Set(entries.map((e) => e.date)).size,
+        anonId: getAnonymousSessionId(),
+        entryDate: payload.entryDate || getLocalTodayISO(),
+        moodLabel: payload.moodLabel || 'Chưa chọn',
+        totalDays: new Set(journalEntries.map((item) => item.date)).size,
         eventType: payload.eventType || 'Lưu nhật ký',
         supportNote: payload.supportNote || ''
       });
 
       try {
-        fetch(webhookUrl, {
+        fetch(GOOGLE_SHEETS_WEBHOOK_URL, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -915,941 +467,372 @@ Mỗi tối dành 3–5 phút ghi lại 3 điều biết ơn nhỏ bé hôm nay 
       }
     }
 
-    function openTeacherStatsModal() {
-      const modal = document.getElementById('teacher-stats-modal');
-      const currentUrl = getActiveWebhookUrl();
-      const inputEl = document.getElementById('webhook-url-input');
-      inputEl.value = currentUrl;
-      refreshTeacherStatsUI(currentUrl);
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      lucide.createIcons();
-    }
-
-    function closeTeacherStatsModal() {
-      const modal = document.getElementById('teacher-stats-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function refreshTeacherStatsUI(url) {
-      const statusEl = document.getElementById('webhook-status-text');
-      const shareBox = document.getElementById('configured-share-box');
-      const linkInput = document.getElementById('configured-student-link');
-
-      if (url && url.startsWith('https://')) {
-        statusEl.textContent = '✓ Đã kết nối Google Sheets! Mọi lượt lưu nhật ký sẽ tự động thống kê.';
-        statusEl.className = 'text-xs font-bold text-emerald-700';
-
-        const baseUrl = window.location.origin + window.location.pathname;
-        const fullShareUrl = `${baseUrl}?stats=${encodeURIComponent(url)}`;
-        linkInput.value = fullShareUrl;
-        shareBox.classList.remove('hidden');
-
-        // Tự động cập nhật luôn link trong mẫu tin nhắn gửi học sinh
-        const inviteBox = document.getElementById('student-invite-text');
-        if (inviteBox) {
-          inviteBox.value = inviteBox.value.replace('[Dán đường link web tại đây]', fullShareUrl);
-        }
-      } else {
-        statusEl.textContent = 'Trạng thái hiện tại: Chưa gắn link Google Sheets (đang lưu cục bộ trên máy học sinh).';
-        statusEl.className = 'text-xs font-semibold text-slate-500';
-        shareBox.classList.add('hidden');
-      }
-    }
-
-    function saveWebhookConfig() {
-      const rawUrl = document.getElementById('webhook-url-input').value.trim();
-      if (rawUrl && !rawUrl.startsWith('https://script.google.com/')) {
-        showToast('Link chưa đúng định dạng Google Apps Script (phải bắt đầu bằng https://script.google.com/...).', 'error');
-        return;
-      }
-      localStorage.setItem(WEBHOOK_KEY, rawUrl);
-      refreshTeacherStatsUI(rawUrl);
-      showToast(rawUrl ? 'Đã lưu kết nối Google Sheets và tạo link gửi lớp!' : 'Đã gỡ kết nối Google Sheets.');
-    }
-
-    function copyConfiguredStudentLink() {
-      const linkInput = document.getElementById('configured-student-link');
-      linkInput.select();
-      try {
-        document.execCommand('copy');
-        showToast('Đã sao chép đường link có tích hợp thống kê! Hãy dán vào Zalo cho học sinh.');
-      } catch (err) {
-        showToast('Không thể sao chép tự động, bạn hãy bôi đen link nhé.', 'error');
-      }
-    }
-
-    function copyAppsScriptCode() {
-      const codeText = document.getElementById('apps-script-template').textContent;
-      const tempArea = document.createElement('textarea');
-      tempArea.value = codeText;
-      tempArea.style.position = 'fixed';
-      tempArea.style.opacity = '0';
-      document.body.appendChild(tempArea);
-      tempArea.select();
-      try {
-        document.execCommand('copy');
-        showToast('Đã sao chép mã Google Apps Script!');
-      } catch (err) {
-        showToast('Không thể sao chép tự động.', 'error');
-      }
-      document.body.removeChild(tempArea);
-    }
-
-    // Tạo mã phiên ngẫu nhiên ẩn danh nội bộ (không gắn với bất kỳ danh tính nào)
-    function ensureAnonymousSession() {
-      try {
-        let token = localStorage.getItem(SESSION_KEY);
-        if (!token) {
-          token = 'anon_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-          localStorage.setItem(SESSION_KEY, token);
-        }
-        return token;
-      } catch (e) {
-        return 'anon_local';
-      }
-    }
-
-    function getDateOffsetString(offsetDays = 0) {
+    // Lấy ngày địa phương theo định dạng YYYY-MM-DD
+    function getLocalTodayISO() {
       const now = new Date();
-      now.setDate(now.getDate() + offsetDays);
-      const offset = now.getTimezoneOffset() * 60000;
-      return new Date(now.getTime() - offset).toISOString().split('T')[0];
+      const tzOffsetMs = now.getTimezoneOffset() * 60000;
+      return new Date(now.getTime() - tzOffsetMs).toISOString().split('T')[0];
     }
 
-    function getTodayString() {
-      return getDateOffsetString(0);
+    // Tự động suy ra thứ trong tuần từ chuỗi ngày YYYY-MM-DD
+    function inferWeekdayFromDate(isoDate) {
+      if (!isoDate) return '';
+      const parsed = new Date(isoDate + 'T00:00:00');
+      if (Number.isNaN(parsed.getTime())) return '';
+      return WEEKDAY_NAMES[parsed.getDay()];
     }
 
-    function formatDateVN(dateStr) {
-      if (!dateStr) return '';
-      const [y, m, d] = dateStr.split('-');
-      return `${d}/${m}/${y}`;
+    function formatDisplayDate(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
     }
 
-    function getWeekdayVN(dateStr) {
-      if (!dateStr) return '';
-      const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-      const date = new Date(dateStr + 'T00:00:00');
-      return days[date.getDay()] || '';
-    }
-
-    // Dữ liệu mẫu 2 ngày gần nhất (không bao gồm hôm nay để học sinh có thể viết ngay hôm nay)
-    function createSampleEntries() {
-      const yesterday = getDateOffsetString(-1);
-      const twoDaysAgo = getDateOffsetString(-2);
-      const now = Date.now();
-      return [
-        {
-          id: 'sample_1',
-          isSample: true,
-          date: yesterday,
-          mood: 'happy',
-          step1: '1. Buổi sáng trời mát mẻ, mình dậy sớm hơn 15 phút nên không bị vội vàng.\n2. Giờ ra chơi cả nhóm cùng nhau giải được câu đố vui rất rộn ràng.\n3. Buổi tối mẹ nấu món canh chua mình thích nhất.',
-          step2: 'Mình muốn cảm ơn bạn ngồi cạnh vì đã cho mình mượn vở ghi chép đầy đủ lúc mình chưa kịp chép xong phần tóm tắt.',
-          step3: 'Mình tự hào vì đã tập trung ôn lại từ vựng tiếng Anh suốt 30 phút mà không mở điện thoại.',
-          step4: 'Ngày mai mình sẽ giữ tinh thần nhẹ nhàng và tự tin hơn trong giờ kiểm tra nhé!',
-          extraShare: '',
-          createdAt: now - 86400000,
-          updatedAt: now - 86400000
-        },
-        {
-          id: 'sample_2',
-          isSample: true,
-          date: twoDaysAgo,
-          mood: 'normal',
-          step1: '1. Thầy giáo khen bài thuyết trình của tổ mình chuẩn bị chu đáo.\n2. Chiều đi học về gặp cơn mưa nhẹ nhưng mình mang sẵn áo mưa.\n3. Nghe một bản nhạc không lời giúp đầu óc thư giãn sau giờ học.',
-          step2: 'Mình muốn cảm ơn cô chủ nhiệm vì những lời động viên ấm áp đầu tuần giúp cả lớp bớt căng thẳng trước kỳ thi.',
-          step3: 'Mình đã chủ động giúp bạn trực nhật lau bảng để bạn kịp giờ xe buýt về nhà.',
-          step4: 'Mỗi ngày cố gắng một chút thôi cũng đã rất đáng khen rồi!',
-          extraShare: '',
-          createdAt: now - 172800000,
-          updatedAt: now - 172800000
-        }
-      ];
-    }
-
-    function loadEntries() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw === null) {
-          entries = createSampleEntries();
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-        } else {
-          const parsed = JSON.parse(raw);
-          entries = Array.isArray(parsed) ? parsed : [];
-        }
-      } catch (e) {
-        console.error('Lỗi đọc dữ liệu:', e);
-        entries = [];
-      }
-    }
-
-    function saveEntries() {
-      try {
-        entries.sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-        updateAllUI();
-      } catch (e) {
-        showToast('Không thể lưu vào trình duyệt. Bộ nhớ có thể đã đầy!', 'error');
-      }
-    }
-
-    // ==================== THÔNG BÁO TOAST & HỘP THOẠI XÁC NHẬN ====================
-    function showToast(message, type = 'success') {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-      const isSuccess = type === 'success';
-      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-lg border text-sm font-bold animate-entry ${
-        isSuccess
-          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-          : 'bg-rose-50 border-rose-200 text-rose-900'
-      }`;
-      toast.innerHTML = `
-        <i data-lucide="${isSuccess ? 'check-circle-2' : 'alert-triangle'}" class="w-5 h-5 shrink-0 ${isSuccess ? 'text-emerald-600' : 'text-rose-600'}"></i>
-        <span class="flex-1">${message}</span>
-      `;
-      container.appendChild(toast);
-      lucide.createIcons();
-
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateY(-6px)';
-        toast.style.transition = 'all 0.25s ease';
-        setTimeout(() => toast.remove(), 250);
-      }, 3200);
-    }
-
-    function askConfirm(title, message) {
-      return new Promise((resolve) => {
-        const modal = document.getElementById('confirm-modal');
-        document.getElementById('confirm-title').textContent = title;
-        document.getElementById('confirm-message').textContent = message;
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-
-        const cleanup = (result) => {
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-          resolve(result);
-        };
-
-        document.getElementById('confirm-ok').onclick = () => cleanup(true);
-        document.getElementById('confirm-cancel').onclick = () => cleanup(false);
-      });
-    }
-
-    // ==================== MODAL GỢI Ý & MODAL HỖ TRỢ TÂM LÝ KỊP THỜI ====================
-    function openTipsModal() {
-      const modal = document.getElementById('tips-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      lucide.createIcons();
-    }
-
-    function closeTipsModal() {
-      const modal = document.getElementById('tips-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function openShareStudentModal() {
-      const modal = document.getElementById('share-student-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      lucide.createIcons();
-    }
-
-    function closeShareStudentModal() {
-      const modal = document.getElementById('share-student-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function downloadAppHTML() {
-      const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-      downloadFile(fullHtml, 'Nhat_Ky_Biet_On.html', 'text/html;charset=utf-8');
-      showToast('Đã tải tệp Nhat_Ky_Biet_On.html! Bạn có thể đưa lên Netlify Drop / Tiiny.host để lấy link gửi học sinh.');
-    }
-
-    function copyStudentInvite() {
-      const inviteBox = document.getElementById('student-invite-text');
-      inviteBox.select();
-      try {
-        document.execCommand('copy');
-        showToast('Đã sao chép lời nhắn hướng dẫn! Hãy dán vào nhóm lớp và gắn kèm link nhé.');
-      } catch (err) {
-        showToast('Không thể sao chép tự động, bạn hãy bôi đen đoạn văn bản nhé.', 'error');
-      }
-    }
-
-    function openSupportModal(prefillText = '') {
-      const modal = document.getElementById('support-modal');
-      const noteEl = document.getElementById('support-note-input');
-      const bannerEl = document.getElementById('support-sent-banner');
-      bannerEl.classList.add('hidden');
-
-      if (prefillText) {
-        noteEl.value = prefillText;
-      } else if (latestSupportDraft) {
-        noteEl.value = latestSupportDraft;
-      }
-
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      lucide.createIcons();
-    }
-
-    function closeSupportModal() {
-      const modal = document.getElementById('support-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function detectNeedsSupport(mood, textCombined) {
-      if (mood === 'stressed' || mood === 'tired') return true;
-      const lower = textCombined.toLowerCase();
-      return DISTRESS_KEYWORDS.some((kw) => lower.includes(kw));
-    }
-
-    function sendAnonymousSupportSignal() {
-      const note = document.getElementById('support-note-input').value.trim();
-      const moodKey = document.getElementById('entry-mood').value;
-      const moodLabel = (MOOD_META[moodKey] || MOOD_META.stressed).label;
-
-      try {
-        const existingLogs = JSON.parse(localStorage.getItem(SUPPORT_LOG_KEY) || '[]');
-        existingLogs.unshift({
-          timestamp: new Date().toISOString(),
-          anonymous: true,
-          mood: moodLabel,
-          message: note || '(Học sinh gửi tín hiệu cần được lắng nghe ẩn danh)'
-        });
-        localStorage.setItem(SUPPORT_LOG_KEY, JSON.stringify(existingLogs));
-      } catch (e) {
-        console.error(e);
-      }
-
-      document.getElementById('support-sent-banner').classList.remove('hidden');
-      syncAnonymousStats({
-        entryDate: getTodayString(),
-        moodLabel,
-        eventType: 'Gửi tín hiệu hỗ trợ ẩn danh',
-        supportNote: note || '(Học sinh gửi tín hiệu cần được lắng nghe ẩn danh)'
-      });
-      showToast('Đã gửi chia sẻ ẩn danh tới Nhóm Hỗ Trợ Tâm Lý!');
-    }
-
-    function copyAnonymousShare() {
-      const note = document.getElementById('support-note-input').value.trim();
-      const moodKey = document.getElementById('entry-mood').value;
-      const moodLabel = (MOOD_META[moodKey] || MOOD_META.stressed).label;
-      const textToCopy = `[CHIA SẺ ẨN DANH - NHẬT KÝ BIẾT ƠN]\nNgày: ${formatDateVN(getTodayString())}\nTâm trạng: ${moodLabel}\nNội dung chia sẻ: ${note || 'Mình đang cảm thấy áp lực và mong được lắng nghe thêm.'}`;
-
-      const tempArea = document.createElement('textarea');
-      tempArea.value = textToCopy;
-      tempArea.style.position = 'fixed';
-      tempArea.style.opacity = '0';
-      document.body.appendChild(tempArea);
-      tempArea.select();
-      try {
-        document.execCommand('copy');
-        showToast('Đã sao chép nội dung ẩn danh! Bạn có thể dán gửi cho thầy cô/nhóm hỗ trợ.');
-      } catch (err) {
-        showToast('Không thể sao chép tự động, bạn hãy bôi đen nội dung nhé.', 'error');
-      }
-      document.body.removeChild(tempArea);
-    }
-
-    // ==================== CHUYỂN TAB GIAO DIỆN ====================
-    function switchTab(tabName) {
-      const tabs = ['write', 'history', 'stats'];
-      tabs.forEach((t) => {
-        const view = document.getElementById(`view-${t}`);
-        const btn = document.getElementById(`tab-${t}`);
-        if (t === tabName) {
-          view.classList.remove('hidden');
-          btn.className = 'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-amber-500 text-white shadow-xs transition';
-        } else {
-          view.classList.add('hidden');
-          btn.className = 'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition';
-        }
-      });
-
-      if (tabName === 'history') renderHistory();
-      if (tabName === 'stats') renderStats();
-    }
-
-    // ==================== XỬ LÝ FORM VIẾT NHẬT KÝ ====================
-    function selectMood(moodKey) {
-      document.getElementById('entry-mood').value = moodKey;
-      const buttons = document.querySelectorAll('#mood-selector .mood-btn');
-      buttons.forEach((btn) => {
-        const key = btn.getAttribute('data-mood');
-        if (key === moodKey) {
-          btn.className = `mood-btn selected flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl text-xs ${MOOD_META[key].btnSelected}`;
-        } else {
-          btn.className = 'mood-btn flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/80 text-slate-600 font-semibold text-xs';
-        }
-      });
-    }
-
-    function updateWeekdayLabel() {
-      const dateVal = document.getElementById('entry-date').value;
-      document.getElementById('entry-weekday').textContent = getWeekdayVN(dateVal);
-    }
-
-    function clearCurrentInputs() {
-      document.getElementById('step1').value = '';
-      document.getElementById('step2').value = '';
-      document.getElementById('step3').value = '';
-      document.getElementById('step4').value = '';
-      document.getElementById('extra-share').value = '';
-      showToast('Đã làm mới các khung nhập liệu.');
-    }
-
-    function resetFormToToday() {
-      document.getElementById('editing-id').value = '';
-      document.getElementById('entry-date').value = getTodayString();
-      updateWeekdayLabel();
-      selectMood('happy');
-      document.getElementById('step1').value = '';
-      document.getElementById('step2').value = '';
-      document.getElementById('step3').value = '';
-      document.getElementById('step4').value = '';
-      document.getElementById('extra-share').value = '';
-      document.getElementById('edit-banner').classList.add('hidden');
-      document.getElementById('save-btn-text').textContent = 'Lưu Nhật Ký Hôm Nay';
-    }
-
-    function handleDateChange() {
-      updateWeekdayLabel();
-      const selectedDate = document.getElementById('entry-date').value;
-      const existing = entries.find((item) => item.date === selectedDate);
-      if (existing) {
-        loadEntryIntoForm(existing, false);
-        showToast(`Đã tải trang nhật ký ngày ${formatDateVN(selectedDate)} để bạn tiếp tục viết.`);
-      } else {
-        document.getElementById('editing-id').value = '';
-        document.getElementById('edit-banner').classList.add('hidden');
-        document.getElementById('save-btn-text').textContent = 'Lưu Nhật Ký Hôm Nay';
-      }
-    }
-
-    function loadEntryIntoForm(entry, shouldSwitch = true) {
-      document.getElementById('editing-id').value = entry.id;
-      document.getElementById('entry-date').value = entry.date;
-      updateWeekdayLabel();
-      selectMood(entry.mood || 'happy');
-      document.getElementById('step1').value = entry.step1 || '';
-      document.getElementById('step2').value = entry.step2 || '';
-      document.getElementById('step3').value = entry.step3 || '';
-      document.getElementById('step4').value = entry.step4 || '';
-      document.getElementById('extra-share').value = entry.extraShare || '';
-      document.getElementById('edit-banner').classList.remove('hidden');
-      document.getElementById('save-btn-text').textContent = 'Cập Nhật Nhật Ký';
-      if (shouldSwitch) {
-        switchTab('write');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-    }
-
-    document.getElementById('journal-form').addEventListener('submit', function (e) {
-      e.preventDefault();
-      const editingId = document.getElementById('editing-id').value;
-      const date = document.getElementById('entry-date').value;
-      const mood = document.getElementById('entry-mood').value;
-      const step1 = document.getElementById('step1').value.trim();
-      const step2 = document.getElementById('step2').value.trim();
-      const step3 = document.getElementById('step3').value.trim();
-      const step4 = document.getElementById('step4').value.trim();
-      const extraShare = document.getElementById('extra-share').value.trim();
-
-      if (!date || !step1 || !step2 || !step3 || !step4) {
-        showToast('Bạn vui lòng hoàn thành đủ 4 câu hỏi trước khi lưu nhé!', 'error');
-        return;
-      }
-
-      const now = Date.now();
-      const sameDateIndex = entries.findIndex((item) => item.date === date);
-
-      if (editingId) {
-        const idx = entries.findIndex((item) => item.id === editingId);
-        if (idx !== -1) {
-          entries[idx] = {
-            ...entries[idx],
-            isSample: false,
-            date,
-            mood,
-            step1,
-            step2,
-            step3,
-            step4,
-            extraShare,
-            updatedAt: now
-          };
-        }
-        showToast(`Đã cập nhật nhật ký ngày ${formatDateVN(date)}!`);
-      } else if (sameDateIndex !== -1) {
-        entries[sameDateIndex] = {
-          ...entries[sameDateIndex],
-          isSample: false,
-          mood,
-          step1,
-          step2,
-          step3,
-          step4,
-          extraShare,
-          updatedAt: now
-        };
-        document.getElementById('editing-id').value = entries[sameDateIndex].id;
-        showToast(`Đã cập nhật trang nhật ký ngày ${formatDateVN(date)}!`);
-      } else {
-        const newEntry = {
-          id: 'nk_' + now + '_' + Math.random().toString(36).slice(2, 7),
-          isSample: false,
-          date,
-          mood,
-          step1,
-          step2,
-          step3,
-          step4,
-          extraShare,
-          createdAt: now,
-          updatedAt: now
-        };
-        entries.unshift(newEntry);
-        document.getElementById('editing-id').value = newEntry.id;
-        document.getElementById('edit-banner').classList.remove('hidden');
-        document.getElementById('save-btn-text').textContent = 'Cập Nhật Nhật Ký';
-        showToast('Tuyệt vời! Trang nhật ký biết ơn hôm nay đã được lưu lại.');
-      }
-
-      saveEntries();
-
-      // Đồng bộ thống kê ẩn danh về Google Sheets (nếu giáo viên đã cấu hình)
-      const moodLabel = (MOOD_META[mood] || MOOD_META.happy).label;
-      syncAnonymousStats({
-        entryDate: date,
-        moodLabel,
-        eventType: 'Lưu nhật ký hằng ngày',
-        supportNote: extraShare
-      });
-
-      // Kiểm tra phát hiện sớm tín hiệu căng thẳng / quá tải để phản hồi dịu dàng kịp thời
-      const combinedText = `${step1} ${step2} ${step3} ${step4} ${extraShare}`;
-      if (extraShare || detectNeedsSupport(mood, combinedText)) {
-        latestSupportDraft = extraShare || `Tâm trạng hôm nay: ${(MOOD_META[mood] || MOOD_META.stressed).label}. Mình đang cảm thấy hơi áp lực/mệt mỏi và muốn được lắng nghe thêm.`;
-        openSupportModal(latestSupportDraft);
-      }
-    });
-
-    // ==================== HIỂN THỊ NHẬT KÝ ĐÃ VIẾT & XEM CHI TIẾT ====================
-    function escapeHTML(str) {
-      return String(str)
+    function escapeHtml(text) {
+      return String(text || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
     }
 
-    function renderHistory() {
-      const listEl = document.getElementById('history-list');
-      const query = document.getElementById('search-input').value.trim().toLowerCase();
-      const moodFilter = document.getElementById('filter-mood').value;
+    // Hiển thị thông báo toast góc trên bên phải
+    function showToast(message, tone = 'success') {
+      const box = document.getElementById('toast-box');
+      const item = document.createElement('div');
+      const isSuccess = tone === 'success';
+      item.className = `pointer-events-auto animate-pop flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-md border text-xs sm:text-sm font-semibold ${
+        isSuccess
+          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          : 'bg-rose-50 border-rose-200 text-rose-900'
+      }`;
+      item.innerHTML = `
+        <i data-lucide="${isSuccess ? 'check-circle-2' : 'alert-circle'}" class="w-4 h-4 shrink-0 ${
+          isSuccess ? 'text-emerald-600' : 'text-rose-600'
+        }"></i>
+        <span>${escapeHtml(message)}</span>
+      `;
+      box.appendChild(item);
+      lucide.createIcons();
 
-      const hasSamples = entries.some((item) => item.isSample);
-      const sampleBanner = document.getElementById('sample-banner');
-      if (hasSamples) {
-        sampleBanner.classList.remove('hidden');
-      } else {
-        sampleBanner.classList.add('hidden');
+      setTimeout(() => {
+        item.style.opacity = '0';
+        item.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => item.remove(), 220);
+      }, 2800);
+    }
+
+    // Đọc danh sách nhật ký từ localStorage
+    function loadJournalEntries() {
+      try {
+        const raw = localStorage.getItem(STORAGE_ENTRIES_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        journalEntries = Array.isArray(parsed) ? parsed : [];
+      } catch (err) {
+        journalEntries = [];
       }
+      updateSavedCount();
+    }
 
-      const filtered = entries.filter((item) => {
-        const matchMood = moodFilter === 'all' || item.mood === moodFilter;
-        const combined = `${item.date} ${formatDateVN(item.date)} ${item.step1} ${item.step2} ${item.step3} ${item.step4} ${item.extraShare || ''}`.toLowerCase();
-        const matchQuery = !query || combined.includes(query);
-        return matchMood && matchQuery;
+    // Lưu danh sách nhật ký xuống localStorage
+    function persistJournalEntries() {
+      journalEntries.sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
+      localStorage.setItem(STORAGE_ENTRIES_KEY, JSON.stringify(journalEntries));
+      updateSavedCount();
+      renderHistoryList();
+    }
+
+    function updateSavedCount() {
+      document.getElementById('saved-entries-count').textContent = String(journalEntries.length);
+    }
+
+    // Chọn biểu tượng cảm xúc và mở gợi ý hỗ trợ nhẹ nhàng nếu buồn hoặc căng thẳng
+    function chooseMood(moodKey) {
+      document.getElementById('journal-mood').value = moodKey;
+      const buttons = document.querySelectorAll('#mood-group .mood-face');
+      buttons.forEach((btn) => {
+        if (btn.getAttribute('data-mood') === moodKey) {
+          btn.classList.add('is-selected');
+        } else {
+          btn.classList.remove('is-selected');
+        }
       });
 
-      if (filtered.length === 0) {
-        listEl.innerHTML = `
-          <div class="md:col-span-2 bg-white rounded-3xl p-10 text-center border border-dashed border-slate-300">
-            <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mx-auto mb-3">
-              <i data-lucide="book-open" class="w-7 h-7"></i>
-            </div>
-            <h3 class="text-base font-bold text-slate-700 mb-1">Chưa có trang nhật ký nào phù hợp</h3>
-            <p class="text-xs sm:text-sm text-slate-500 mb-4">Hãy bắt đầu ghi lại những điều biết ơn nhỏ bé ngay hôm nay nhé!</p>
-            <button onclick="switchTab('write')" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-bold text-white bg-amber-500 hover:bg-amber-600 transition">
-              <i data-lucide="pen-line" class="w-4 h-4"></i> Viết hôm nay
-            </button>
-          </div>
-        `;
-        lucide.createIcons();
+      if (moodKey === 'sad' || moodKey === 'stressed') {
+        showSupportPanel(false);
+      }
+    }
+
+    function clearMoodSelection() {
+      document.getElementById('journal-mood').value = '';
+      document.querySelectorAll('#mood-group .mood-face').forEach((btn) => {
+        btn.classList.remove('is-selected');
+      });
+    }
+
+    function showSupportPanel(focusTextarea = false) {
+      const panel = document.getElementById('gentle-support-panel');
+      panel.classList.remove('hidden');
+      lucide.createIcons();
+      if (focusTextarea) {
+        document.getElementById('support-message').focus();
+      }
+    }
+
+    function hideSupportPanel() {
+      document.getElementById('gentle-support-panel').classList.add('hidden');
+    }
+
+    // Gửi chia sẻ ẩn danh cần hỗ trợ (không gắn tên hay lớp)
+    function sendAnonymousSupport() {
+      const note = document.getElementById('support-message').value.trim();
+      const date = document.getElementById('journal-date').value || getLocalTodayISO();
+      const mood = document.getElementById('journal-mood').value || 'unspecified';
+      const moodLabel = MOOD_DISPLAY[mood] ? MOOD_DISPLAY[mood].label : 'Chưa chọn';
+
+      if (!note && mood === 'unspecified') {
+        showToast('Bạn hãy viết vài dòng chia sẻ hoặc chọn tâm trạng trước khi gửi nhé.', 'error');
         return;
       }
 
-      listEl.innerHTML = filtered.map((item) => {
-        const m = MOOD_META[item.mood] || MOOD_META.happy;
+      try {
+        const currentLogs = JSON.parse(localStorage.getItem(STORAGE_SUPPORT_KEY) || '[]');
+        currentLogs.unshift({
+          anonymous: true,
+          date,
+          mood,
+          message: note || 'Học sinh gửi tín hiệu ẩn danh cần được lắng nghe.',
+          submittedAt: new Date().toISOString()
+        });
+        localStorage.setItem(STORAGE_SUPPORT_KEY, JSON.stringify(currentLogs));
+      } catch (err) {
+        // Bỏ qua lỗi bộ nhớ ngoài
+      }
+
+      sendStatsToGoogleSheets({
+        entryDate: date,
+        moodLabel,
+        eventType: 'Gửi tín hiệu hỗ trợ ẩn danh',
+        supportNote: note || 'Học sinh gửi tín hiệu ẩn danh cần được lắng nghe.'
+      });
+
+      document.getElementById('support-sent-status').classList.remove('hidden');
+      showToast('Đã lưu chia sẻ ẩn danh để nhóm hỗ trợ kịp thời đồng hành.');
+    }
+
+    // Nạp dữ liệu của một ngày vào biểu mẫu
+    function fillFormWithEntry(entry, isExistingRecord = true) {
+      document.getElementById('journal-date').value = entry.date;
+      document.getElementById('journal-weekday').value = entry.weekday || inferWeekdayFromDate(entry.date);
+
+      if (entry.mood && MOOD_DISPLAY[entry.mood]) {
+        chooseMood(entry.mood);
+      } else {
+        clearMoodSelection();
+      }
+
+      document.getElementById('prompt-1').value = entry.prompt1 || '';
+      document.getElementById('prompt-2').value = entry.prompt2 || '';
+      document.getElementById('prompt-3').value = entry.prompt3 || '';
+      document.getElementById('prompt-4').value = entry.prompt4 || '';
+      document.getElementById('support-message').value = entry.supportNote || '';
+      document.getElementById('support-sent-status').classList.add('hidden');
+
+      const notice = document.getElementById('loaded-entry-notice');
+      if (isExistingRecord) {
+        notice.classList.remove('hidden');
+      } else {
+        notice.classList.add('hidden');
+      }
+    }
+
+    // Khi đổi ngày, tự động mở lại bản ghi của ngày đó nếu đã có
+    function onDateChange() {
+      const selectedDate = document.getElementById('journal-date').value;
+      if (!selectedDate) return;
+
+      const existing = journalEntries.find((item) => item.date === selectedDate);
+      if (existing) {
+        fillFormWithEntry(existing, true);
+        showToast(`Đã mở lại nhật ký ngày ${formatDisplayDate(selectedDate)}.`);
+      } else {
+        document.getElementById('journal-weekday').value = inferWeekdayFromDate(selectedDate);
+        document.getElementById('loaded-entry-notice').classList.add('hidden');
+      }
+    }
+
+    // Đặt lại trang viết sạch sẽ cho hôm nay
+    function startFreshToday() {
+      const today = getLocalTodayISO();
+      document.getElementById('journal-date').value = today;
+      document.getElementById('journal-weekday').value = inferWeekdayFromDate(today);
+      clearMoodSelection();
+      document.getElementById('prompt-1').value = '';
+      document.getElementById('prompt-2').value = '';
+      document.getElementById('prompt-3').value = '';
+      document.getElementById('prompt-4').value = '';
+      document.getElementById('support-message').value = '';
+      document.getElementById('support-sent-status').classList.add('hidden');
+      document.getElementById('loaded-entry-notice').classList.add('hidden');
+      hideSupportPanel();
+    }
+
+    // Chuyển đổi giữa trang viết nhật ký và danh sách đã lưu
+    function setActiveView(viewName) {
+      const journalSec = document.getElementById('view-journal');
+      const historySec = document.getElementById('view-history');
+      const btnJournal = document.getElementById('btn-tab-journal');
+      const btnHistory = document.getElementById('btn-tab-history');
+
+      if (viewName === 'history') {
+        journalSec.classList.add('hidden');
+        historySec.classList.remove('hidden');
+        btnHistory.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-white transition';
+        btnJournal.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-stone-100 text-slate-700 hover:bg-stone-200 transition';
+        renderHistoryList();
+      } else {
+        historySec.classList.add('hidden');
+        journalSec.classList.remove('hidden');
+        btnJournal.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-white transition';
+        btnHistory.className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-stone-100 text-slate-700 hover:bg-stone-200 transition';
+      }
+      lucide.createIcons();
+    }
+
+    // Mở lại một bản ghi cụ thể theo ngày
+    function reopenEntryByDate(isoDate) {
+      const target = journalEntries.find((item) => item.date === isoDate);
+      if (!target) return;
+      fillFormWithEntry(target, true);
+      setActiveView('journal');
+      showToast(`Đã mở nhật ký ngày ${formatDisplayDate(isoDate)}.`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Hiển thị danh sách nhật ký đã lưu theo ngày
+    function renderHistoryList() {
+      const container = document.getElementById('history-entries-container');
+      if (!container) return;
+
+      if (journalEntries.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-stone-300 bg-stone-50/60 p-8 text-center space-y-2">
+            <p class="text-sm font-semibold text-slate-700">Chưa có trang nhật ký nào được lưu</p>
+            <p class="text-xs text-slate-500">Hãy ghi vài dòng biết ơn cho ngày hôm nay rồi bấm “Lưu Nhật Ký Hôm Nay”.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = journalEntries.map((item) => {
+        const moodInfo = MOOD_DISPLAY[item.mood];
+        const moodBadge = moodInfo
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${moodInfo.pillClass}">${moodInfo.emoji} ${moodInfo.label}</span>`
+          : '';
+        const weekdayText = item.weekday || inferWeekdayFromDate(item.date);
+        const previewText = item.prompt1 || item.prompt2 || item.prompt3 || item.prompt4 || '(Chưa nhập nội dung)';
+
         return `
-          <article class="bg-white rounded-3xl p-5 border border-slate-200/80 hover:border-amber-300 shadow-2xs hover:shadow-md transition flex flex-col justify-between gap-4">
-            <div>
-              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div class="flex items-center gap-1.5">
-                  <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
-                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-500"></i>
-                    ${getWeekdayVN(item.date)}, ${formatDateVN(item.date)}
-                  </span>
-                  ${item.isSample ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">Mẫu</span>' : ''}
-                </div>
-                <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full ${m.badgeClass}">
-                  ${m.emoji} ${m.label}
-                </span>
+          <div class="rounded-2xl border border-stone-200 bg-stone-50/50 hover:bg-amber-50/40 p-4 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-bold text-slate-800">${escapeHtml(formatDisplayDate(item.date))}</span>
+                ${weekdayText ? `<span class="text-xs font-medium text-slate-500">(${escapeHtml(weekdayText)})</span>` : ''}
+                ${moodBadge}
               </div>
-
-              <div class="space-y-2.5 text-sm">
-                <div class="bg-rose-50/75 p-3 rounded-2xl border border-rose-100">
-                  <span class="text-xs font-bold text-rose-800 block mb-0.5">01. Ba điều tuyệt vời & biết ơn:</span>
-                  <p class="text-slate-700 line-clamp-2">${escapeHTML(item.step1)}</p>
-                </div>
-                <div class="bg-emerald-50/75 p-3 rounded-2xl border border-emerald-100">
-                  <span class="text-xs font-bold text-emerald-800 block mb-0.5">02. Người muốn cảm ơn:</span>
-                  <p class="text-slate-700 line-clamp-1">${escapeHTML(item.step2)}</p>
-                </div>
-                <div class="bg-sky-50/75 p-2.5 rounded-2xl border border-sky-100 flex items-start gap-2">
-                  <i data-lucide="message-circle-heart" class="w-4 h-4 text-sky-600 shrink-0 mt-0.5"></i>
-                  <p class="text-xs italic text-sky-900 line-clamp-1">“${escapeHTML(item.step4)}”</p>
-                </div>
-              </div>
+              <p class="text-xs sm:text-sm text-slate-600 line-clamp-2">${escapeHtml(previewText)}</p>
             </div>
-
-            <div class="flex items-center justify-between pt-3 border-t border-slate-100">
-              <button onclick="openDetailModal('${item.id}')" class="text-xs sm:text-sm font-bold text-amber-700 hover:text-amber-900 inline-flex items-center gap-1 transition">
-                Xem chi tiết <i data-lucide="arrow-right" class="w-4 h-4"></i>
-              </button>
-              <div class="flex items-center gap-1.5">
-                <button onclick="editEntryById('${item.id}')" title="Chỉnh sửa" class="p-2 rounded-xl text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition">
-                  <i data-lucide="edit-3" class="w-4 h-4"></i>
-                </button>
-                <button onclick="deleteEntryById('${item.id}')" title="Xóa" class="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition">
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
-              </div>
-            </div>
-          </article>
+            <button
+              type="button"
+              onclick="reopenEntryByDate('${escapeHtml(item.date)}')"
+              class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-amber-100 text-slate-800 border border-stone-200 shrink-0 transition cursor-pointer"
+            >
+              <i data-lucide="folder-open" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>Mở ngày này</span>
+            </button>
+          </div>
         `;
       }).join('');
 
       lucide.createIcons();
     }
 
-    async function clearSampleEntries() {
-      const ok = await askConfirm(
-        'Xóa dữ liệu mẫu?',
-        'Các bài nhật ký mẫu dùng để xem trước sẽ được xóa sạch, giữ nguyên các bài bạn đã tự viết.'
-      );
-      if (!ok) return;
+    // Xử lý lưu nhật ký khi bấm "Lưu Nhật Ký Hôm Nay"
+    document.getElementById('journal-form').addEventListener('submit', function (event) {
+      event.preventDefault();
 
-      entries = entries.filter((item) => !item.isSample);
-      saveEntries();
-      showToast('Đã xóa gọn gàng dữ liệu mẫu!');
-    }
+      const dateVal = document.getElementById('journal-date').value || getLocalTodayISO();
+      const weekdayVal = document.getElementById('journal-weekday').value || inferWeekdayFromDate(dateVal);
+      const moodVal = document.getElementById('journal-mood').value;
+      const p1 = document.getElementById('prompt-1').value.trim();
+      const p2 = document.getElementById('prompt-2').value.trim();
+      const p3 = document.getElementById('prompt-3').value.trim();
+      const p4 = document.getElementById('prompt-4').value.trim();
+      const supportNote = document.getElementById('support-message').value.trim();
 
-    function openDetailModal(id) {
-      const entry = entries.find((e) => e.id === id);
-      if (!entry) return;
-      const m = MOOD_META[entry.mood] || MOOD_META.happy;
-
-      document.getElementById('detail-date-badge').textContent = `${getWeekdayVN(entry.date)}, ngày ${formatDateVN(entry.date)}`;
-      const moodBadge = document.getElementById('detail-mood-badge');
-      moodBadge.textContent = `${m.emoji} ${m.label}`;
-      moodBadge.className = `text-xs font-bold px-3 py-1 rounded-full ${m.badgeClass}`;
-
-      const extraBlock = entry.extraShare
-        ? `
-        <div class="bg-purple-50/85 p-4 rounded-2xl border border-purple-200/70">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-purple-800 mb-1.5">Chia sẻ thêm (Ẩn danh)</h4>
-          <p class="text-sm text-slate-800 whitespace-pre-line leading-relaxed">${escapeHTML(entry.extraShare)}</p>
-        </div>`
-        : '';
-
-      document.getElementById('detail-content').innerHTML = `
-        <div class="bg-rose-50/85 p-4 rounded-2xl border border-rose-200/70">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-rose-800 mb-1.5">01. Ba điều tuyệt vời và biết ơn hôm nay</h4>
-          <p class="text-sm text-slate-800 whitespace-pre-line leading-relaxed">${escapeHTML(entry.step1)}</p>
-        </div>
-        <div class="bg-emerald-50/85 p-4 rounded-2xl border border-emerald-200/70">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-1.5">02. Người mà mình muốn cảm ơn hôm nay</h4>
-          <p class="text-sm text-slate-800 whitespace-pre-line leading-relaxed">${escapeHTML(entry.step2)}</p>
-        </div>
-        <div class="bg-amber-50/85 p-4 rounded-2xl border border-amber-200/70">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-amber-800 mb-1.5">03. Một việc tốt mình đã làm hoặc một điều khiến mình tự hào</h4>
-          <p class="text-sm text-slate-800 whitespace-pre-line leading-relaxed">${escapeHTML(entry.step3)}</p>
-        </div>
-        <div class="bg-sky-50/85 p-4 rounded-2xl border border-sky-200/70">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-sky-800 mb-1.5">04. Lời nhắn gửi yêu thương cho ngày mai</h4>
-          <p class="text-sm text-sky-950 font-semibold italic whitespace-pre-line leading-relaxed">“${escapeHTML(entry.step4)}”</p>
-        </div>
-        ${extraBlock}
-      `;
-
-      document.getElementById('detail-edit-btn').onclick = () => {
-        closeDetailModal();
-        editEntryById(id);
-      };
-      document.getElementById('detail-delete-btn').onclick = () => {
-        closeDetailModal();
-        deleteEntryById(id);
-      };
-
-      const modal = document.getElementById('detail-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeDetailModal() {
-      const modal = document.getElementById('detail-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function editEntryById(id) {
-      const entry = entries.find((e) => e.id === id);
-      if (entry) loadEntryIntoForm(entry, true);
-    }
-
-    async function deleteEntryById(id) {
-      const ok = await askConfirm(
-        'Xóa trang nhật ký?',
-        'Bạn có chắc chắn muốn xóa trang nhật ký này không? Hành động này không thể hoàn tác.'
-      );
-      if (!ok) return;
-
-      entries = entries.filter((e) => e.id !== id);
-      if (document.getElementById('editing-id').value === id) {
-        resetFormToToday();
-      }
-      saveEntries();
-      showToast('Đã xóa trang nhật ký.');
-    }
-
-    // ==================== TÍNH TOÁN CHUỖI NGÀY & THỐNG KÊ 84 NGÀY ====================
-    function calculateStreaks() {
-      if (entries.length === 0) return { current: 0, best: 0 };
-
-      const uniqueDates = [...new Set(entries.map((e) => e.date))].sort();
-      let best = 1;
-      let temp = 1;
-
-      for (let i = 1; i < uniqueDates.length; i++) {
-        const prev = new Date(uniqueDates[i - 1] + 'T00:00:00');
-        const curr = new Date(uniqueDates[i] + 'T00:00:00');
-        const diffDays = Math.round((curr - prev) / 86400000);
-        if (diffDays === 1) {
-          temp++;
-          if (temp > best) best = temp;
-        } else {
-          temp = 1;
-        }
-      }
-
-      const todayStr = getTodayString();
-      const todayDate = new Date(todayStr + 'T00:00:00');
-      const lastDateStr = uniqueDates[uniqueDates.length - 1];
-      const lastDate = new Date(lastDateStr + 'T00:00:00');
-      const gapFromToday = Math.round((todayDate - lastDate) / 86400000);
-
-      let current = 0;
-      if (gapFromToday <= 1) {
-        current = 1;
-        for (let i = uniqueDates.length - 1; i > 0; i--) {
-          const curr = new Date(uniqueDates[i] + 'T00:00:00');
-          const prev = new Date(uniqueDates[i - 1] + 'T00:00:00');
-          if (Math.round((curr - prev) / 86400000) === 1) {
-            current++;
-          } else {
-            break;
-          }
-        }
-      }
-
-      return { current, best };
-    }
-
-    function renderStats() {
-      const uniqueDaysCount = new Set(entries.map((e) => e.date)).size;
-      const { current, best } = calculateStreaks();
-      const percent = Math.min(100, Math.round((uniqueDaysCount / GOAL_DAYS) * 100));
-
-      document.getElementById('stat-total').textContent = uniqueDaysCount;
-      document.getElementById('stat-streak').textContent = current;
-      document.getElementById('stat-best-streak').textContent = best;
-      document.getElementById('stat-percent').textContent = percent;
-      document.getElementById('stat-progress-bar').style.width = `${percent}%`;
-
-      const badge = document.getElementById('milestone-badge');
-      if (uniqueDaysCount >= 84) {
-        badge.textContent = '🎉 Hoàn thành 12 tuần (84 ngày)!';
-        badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 self-start';
-      } else if (uniqueDaysCount >= 57) {
-        badge.textContent = '🌱 Giai đoạn 3: Ổn định thần kinh (Ngày 57–84)';
-      } else if (uniqueDaysCount >= 22) {
-        badge.textContent = '✨ Giai đoạn 2: Mở rộng nhận thức (Ngày 22–56)';
-      } else {
-        badge.textContent = '🚀 Giai đoạn 1: Hình thành thói quen (Ngày 1–21)';
-      }
-
-      // Lưới 84 ngày (12 hàng x 7 cột)
-      const gridEl = document.getElementById('grid-84-days');
-      let gridHtml = '';
-      for (let i = 1; i <= GOAL_DAYS; i++) {
-        const weekNum = Math.ceil(i / 7);
-        const done = i <= uniqueDaysCount;
-        gridHtml += `
-          <div title="Tuần ${weekNum} • Ngày ${i}/84 ${done ? '(Đã hoàn thành)' : '(Chưa thực hiện)'}"
-               class="h-9 sm:h-10 rounded-xl flex items-center justify-center text-xs font-bold transition ${
-                 done
-                   ? 'bg-emerald-400 text-white shadow-2xs'
-                   : 'bg-slate-100 text-slate-400 border border-slate-200/60'
-               }">
-            ${i}
-          </div>
-        `;
-      }
-      gridEl.innerHTML = gridHtml;
-
-      // Biểu đồ thống kê 4 mức tâm trạng
-      const chartContainer = document.getElementById('mood-chart-container');
-      const total = entries.length;
-      const keys = ['happy', 'normal', 'stressed', 'tired'];
-
-      chartContainer.innerHTML = keys.map((key) => {
-        const count = entries.filter((e) => e.mood === key).length;
-        const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-        const meta = MOOD_META[key];
-        return `
-          <div>
-            <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1.5">
-              <span class="flex items-center gap-2 text-slate-700">
-                <span class="text-lg">${meta.emoji}</span> ${meta.label}
-              </span>
-              <span class="text-slate-600">${count} ngày (${pct}%)</span>
-            </div>
-            <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
-              <div class="${meta.barColor} h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function updateAllUI() {
-      const uniqueDaysCount = new Set(entries.map((e) => e.date)).size;
-      const { current } = calculateStreaks();
-      document.getElementById('nav-count').textContent = entries.length;
-      document.getElementById('header-streak').textContent = current;
-      document.getElementById('header-progress').textContent = `${Math.min(uniqueDaysCount, GOAL_DAYS)}/${GOAL_DAYS}`;
-      renderHistory();
-      renderStats();
-    }
-
-    // ==================== XUẤT SỔ NHẬT KÝ & DỮ LIỆU ẨN DANH (KHÔNG HỌ TÊN / LỚP) ====================
-    function downloadFile(content, filename, mimeType) {
-      const blob = new Blob([content], { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    function exportTXT() {
-      if (entries.length === 0) {
-        showToast('Chưa có dữ liệu nhật ký để tải xuống!', 'error');
+      if (!p1 && !p2 && !p3 && !p4 && !moodVal) {
+        showToast('Bạn hãy chọn tâm trạng hoặc viết ít nhất một ô nhật ký trước khi lưu nhé.', 'error');
         return;
       }
 
-      const uniqueDays = new Set(entries.map((e) => e.date)).size;
-      const { current, best } = calculateStreaks();
+      const now = Date.now();
+      const existingIndex = journalEntries.findIndex((entry) => entry.date === dateVal);
+      const record = {
+        date: dateVal,
+        weekday: weekdayVal,
+        mood: moodVal,
+        prompt1: p1,
+        prompt2: p2,
+        prompt3: p3,
+        prompt4: p4,
+        supportNote,
+        updatedAt: now
+      };
 
-      let lines = [
-        '====================================================================',
-        'SỔ TAY NHẬT KÝ BIẾT ƠN MỖI NGÀY (BẢN LƯU ẨN DANH)',
-        'Chế độ bảo mật: Không lưu họ tên, mã định danh hay lớp',
-        `Ngày xuất sổ: ${formatDateVN(getTodayString())}`,
-        `Tổng số ngày thực hành: ${uniqueDays}/84 ngày | Chuỗi liên tiếp: ${current} ngày (Kỷ lục: ${best} ngày)`,
-        '====================================================================',
-        ''
-      ];
+      if (existingIndex !== -1) {
+        journalEntries[existingIndex] = record;
+      } else {
+        journalEntries.push(record);
+      }
 
-      entries.forEach((item, index) => {
-        const m = MOOD_META[item.mood] || MOOD_META.happy;
-        lines.push(`--- TRANG #${entries.length - index} | ${getWeekdayVN(item.date)}, ${formatDateVN(item.date)} | Tâm trạng: ${m.label} ---`);
-        lines.push(`01. Ba điều tuyệt vời và biết ơn hôm nay:\n   ${item.step1}`);
-        lines.push(`02. Người mà mình muốn cảm ơn hôm nay:\n   ${item.step2}`);
-        lines.push(`03. Một việc tốt mình đã làm hoặc một điều khiến mình tự hào:\n   ${item.step3}`);
-        lines.push(`04. Lời nhắn gửi yêu thương cho ngày mai:\n   "${item.step4}"`);
-        if (item.extraShare) {
-          lines.push(`* Chia sẻ thêm (ẩn danh):\n   ${item.extraShare}`);
-        }
-        lines.push('');
+      persistJournalEntries();
+
+      const moodLabel = MOOD_DISPLAY[moodVal] ? MOOD_DISPLAY[moodVal].label : 'Chưa chọn';
+      sendStatsToGoogleSheets({
+        entryDate: dateVal,
+        moodLabel,
+        eventType: 'Lưu nhật ký hằng ngày',
+        supportNote
       });
 
-      downloadFile(lines.join('\n'), `So_Nhat_Ky_Biet_On_An_Danh_${getTodayString()}.txt`, 'text/plain;charset=utf-8');
-      showToast('Đã tải xuống Sổ Nhật Ký Ẩn Danh (.TXT) thành công!');
-    }
+      document.getElementById('loaded-entry-notice').classList.remove('hidden');
+      showToast(`Đã lưu nhật ký ngày ${formatDisplayDate(dateVal)} thành công!`);
 
-    function exportJSON() {
-      if (entries.length === 0) {
-        showToast('Chưa có dữ liệu nhật ký để xuất!', 'error');
-        return;
+      if (moodVal === 'sad' || moodVal === 'stressed') {
+        showSupportPanel(false);
       }
-      const sanitizedEntries = entries.map(({ date, mood, step1, step2, step3, step4, extraShare, createdAt, updatedAt }) => ({
-        date,
-        mood,
-        step1,
-        step2,
-        step3,
-        step4,
-        extraShare: extraShare || '',
-        createdAt,
-        updatedAt
-      }));
+    });
 
-      const payload = {
-        app: 'NhatKyBietOnTHPT_Anonymous',
-        anonymous: true,
-        exportedAt: new Date().toISOString(),
-        totalDaysCompleted: new Set(entries.map((e) => e.date)).size,
-        entries: sanitizedEntries
-      };
-      downloadFile(JSON.stringify(payload, null, 2), `Du_Lieu_An_Danh_NKBO_${getTodayString()}.json`, 'application/json');
-      showToast('Đã xuất Dữ Liệu Ẩn Danh (.JSON) thành công!');
-    }
-
-    // ==================== KHỞI CHẠY ỨNG DỤNG ====================
+    // Khởi tạo ứng dụng khi tải trang
     window.addEventListener('DOMContentLoaded', () => {
-      ensureAnonymousSession();
-      getActiveWebhookUrl();
-      loadEntries();
+      getAnonymousSessionId();
+      loadJournalEntries();
+      renderHistoryList();
 
-      const dateInput = document.getElementById('entry-date');
-      dateInput.value = getTodayString();
-      dateInput.addEventListener('change', handleDateChange);
+      const today = getLocalTodayISO();
+      const dateEl = document.getElementById('journal-date');
+      const weekdayEl = document.getElementById('journal-weekday');
 
-      const todayEntry = entries.find((e) => e.date === getTodayString());
+      dateEl.value = today;
+      weekdayEl.value = inferWeekdayFromDate(today);
+      dateEl.addEventListener('change', onDateChange);
+
+      const todayEntry = journalEntries.find((item) => item.date === today);
       if (todayEntry) {
-        loadEntryIntoForm(todayEntry, false);
-      } else {
-        updateWeekdayLabel();
+        fillFormWithEntry(todayEntry, true);
       }
 
-      updateAllUI();
       lucide.createIcons();
     });
   </script>
